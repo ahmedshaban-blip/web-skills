@@ -1,0 +1,54 @@
+name: web-motion-design
+
+# The skill's own tests: the audit script's behaviour, and the documentation
+# staying honest about itself (sections, coverage map, mode numbers).
+
+on:
+  push:
+    paths:
+      - "web-motion-design/**"
+      - ".github/workflows/web-motion-design-ci.yml"
+  pull_request:
+    paths:
+      - "web-motion-design/**"
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: py${{ matrix.python }}
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run the suite
+        working-directory: web-motion-design
+        run: python -m unittest discover -s tests -v
+
+  proof:
+    name: the audit finds what is wrong
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: A project with tokens and a reduced-motion gate passes
+        working-directory: web-motion-design
+        run: python3 scripts/motion_audit.py tests/fixtures/good --strict
+      - name: A project with animated layout fails, with named findings
+        working-directory: web-motion-design
+        run: |
+          if python3 scripts/motion_audit.py tests/fixtures/bad --strict; then
+            echo "expected a high-severity finding"; exit 1
+          fi
+          python3 scripts/motion_audit.py tests/fixtures/bad | grep -q "transition-all"
+          python3 scripts/motion_audit.py tests/fixtures/bad | grep -q "layout-property"
+      - name: The coverage map matches the references
+        working-directory: web-motion-design
+        run: python -m unittest tests.test_docs -v
