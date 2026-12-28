@@ -21,7 +21,7 @@ Do not use it for pure logic, data or infrastructure work.
 1. **Read the project before you design.** Find the existing tokens and any animation setup first. Full method: `references/design-system.md`.
 2. **Never invent a token.** If a colour, type size, spacing step, radius, font or duration is missing from the project, ask. Five questions maximum, once, in one message.
 3. **One accent colour.** It means "active / now / mine". It is not decoration.
-4. **Show before you build a redesign.** For an existing page or a restyle, show a preview (a mockup image, or one page built behind a scratch route) before rewriting the real one.
+4. **Show before you build.** For an existing page or a restyle, show a preview (a mockup image, or one page built behind a scratch route) before rewriting the real one. For the motion itself, draw it: `scripts/motion_preview.py` turns a spec of proposals into one offline page that plays each motion with the skill's own numbers, and the person picks per card. Full method: `references/preview.md`.
 5. **One hero moment per page.** Motion shows where something came from, what changed, or that the page heard the user. It never exists to look busy.
 6. **Reduced motion always.** Every animation is gated on `prefers-reduced-motion`, through the one gate in `references/motion.md` §7.
 7. **No jank, no shift, no leaks.** Animate compositor properties, never layout. Clean up listeners, observers, timelines and rAF loops. Measure before you claim it is smooth.
@@ -45,6 +45,8 @@ Do not use it for pure logic, data or infrastructure work.
 | **بطئ (Slow)** | درامي وواضح جدًا للعين: كل مرحلة تتشاف بوضوح | ~850–1100ms / 500ms | حركة أوضح (26px، scale 0.85) | صفحة البداية (Splash/Onboarding)، لحظات الترحيب أو الإنجاز |
 
 Wait for the user's pick, or use their default if they already stated one, before implementing motion.
+
+**3b. Draw the motion, and let them choose.** Before writing motion code, build the preview: one proposal per card, each card in its own mode, each group with a checkbox and a live count, and a summary that copies as plain text. The page prints the skill's own numbers for the card's mode, never numbers invented for the preview, and it always starts with full motion. `references/preview.md` has the spec, the commands and the rules.
 
 **4. Choose the tool per interaction.** Read the decision table in `references/motion.md`, then the ladder in `references/toolkit.md`. The default order is: CSS transition for one property changing, CSS keyframes for a one-shot sequence, the View Transitions API for a route or page change, WAAPI when the motion needs to be started, paused or cancelled from JavaScript, Framer Motion when the project is React and the motion is interactive or needs exit animations, GSAP only when the project already uses it or the job is a timeline CSS cannot express. Take durations, curves, distances and stagger from the mode.
 
@@ -77,6 +79,7 @@ Exact numbers per interaction: `references/motion.md`.
 |---|---|
 | `references/design-system.md` | Token discovery on the web, the five questions in Arabic, design quality rules, anti-slop rules, RTL |
 | `references/motion.md` | Interaction → motion decision table, per-mode numbers, easing, springs, stagger, the reduced-motion gate, motion tokens as CSS variables |
+| `references/preview.md` | The motion preview: spec format, build commands, per-card selection and mode, copy text, and why the page always starts with full motion |
 | `references/toolkit.md` | Choosing between CSS transitions, keyframes, View Transitions, WAAPI, Framer Motion and GSAP, and the honest limits of each |
 | `references/performance.md` | Frame budget, layout shift, long lists, cleanup, what to measure before saying done |
 | `references/checklist.md` | Pre-delivery checklist: tokens, design, motion, performance, a11y, delivery |

@@ -30,6 +30,55 @@ jobs:
         working-directory: web-motion-design
         run: python -m unittest discover -s tests -v
 
+  preview:
+    name: the preview builds and asks for nothing
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build the demo page from the example spec
+        working-directory: web-motion-design
+        run: |
+          python3 scripts/motion_preview.py check assets/example-spec.json
+          python3 scripts/motion_preview.py build assets/example-spec.json -o /tmp/preview.html
+      - name: The page asks for nothing
+        run: |
+          set -eu
+          page=/tmp/preview.html
+          if grep -Eq 'https?://' "$page"; then echo "the page references an external URL"; exit 1; fi
+          if grep -Eq '<script[^>]+src=' "$page"; then echo "the page loads a script"; exit 1; fi
+          if grep -Eq '<link[^>]+href="(https?:|//)' "$page"; then echo "the page loads a stylesheet"; exit 1; fi
+          if grep -q '@import' "$page"; then echo "the page imports CSS"; exit 1; fi
+          echo "$(wc -c < "$page") bytes, no requests"
+      - name: The committed demo is the generator's own output
+        run: diff -q /tmp/preview.html web-motion-design/assets/example-preview.html
+      - name: The page's own copy text matches the module
+        working-directory: web-motion-design
+        run: |
+          set -eu
+          output=$(python -m unittest tests.test_preview.CopyTextParity -v 2>&1) || {
+            echo "$output"; exit 1; }
+          echo "$output"
+          if echo "$output" | grep -q "skipped"; then
+            echo "node is missing, so the page's own copy text was never run"; exit 1
+          fi
+      - name: It never reads the system's reduced-motion setting
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import re, sys
+          css = open("web-motion-design/assets/preview.css", encoding="utf-8").read()
+          script = open("web-motion-design/assets/preview.js", encoding="utf-8").read()
+          if "prefers-reduced-motion" in re.sub(r"/\*.*?\*/", "", css, flags=re.S):
+              sys.exit("the preview stylesheet honours prefers-reduced-motion")
+          if "matchMedia" in script or "prefers-reduced-motion" in re.sub(
+                  r"/\*.*?\*/", "", script, flags=re.S):
+              sys.exit("the preview script reads the system setting")
+          print("the preview always starts with full motion")
+          PY
+
   proof:
     name: the audit finds what is wrong
     runs-on: ubuntu-22.04

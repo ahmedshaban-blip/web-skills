@@ -41,9 +41,17 @@ web-motion-design/
 │   ├── technique.md             # technique catalogue from springs to FLIP, masks, canvas, procedural backgrounds
 │   ├── accessibility.md         # reduced motion, focus, vestibular safety, flashing, contrast
 │   ├── systems.md               # motion tokens, choreography tables, testing motion, Figma handoff
-│   └── method.md                # Figma to code, motion spec, audit, judging whether the motion helped
+│   ├── method.md                # Figma to code, motion spec, audit, judging whether the motion helped
+│   └── preview.md               # the motion preview: spec format, build commands, per-card choice and mode
+├── assets/
+│   ├── example-spec.json        # eleven proposals on one invoices page, in six groups
+│   ├── example-preview.html     # what that spec builds: one offline page
+│   ├── preview-template.html    # the page's markup
+│   ├── preview.css              # the page's own stylesheet (longhands only)
+│   └── preview.js               # selection, per-card mode, copy, and the motion itself
 ├── scripts/
-│   └── motion_audit.py          # zero-dependency audit: layout properties, transition: all, smooth scroll, missing reduced motion
+│   ├── motion_audit.py          # zero-dependency audit: layout properties, transition: all, smooth scroll, missing reduced motion
+│   └── motion_preview.py        # spec in, one self-contained HTML page out (scripts/preview/ holds the engine)
 └── tests/
     ├── test_motion_audit.py     # the audit's own tests
     ├── test_docs.py             # keeps the documentation and the coverage map honest
@@ -115,6 +123,32 @@ If your Antigravity build reads rules from a different path, put the same pointe
 ### Any other agent
 
 Drop the folder anywhere in the project and reference `SKILL.md` from `AGENTS.md`, `CLAUDE.md`, or the agent's instruction file. Everything the skill needs is inside the folder; there is no build step and no dependency.
+
+## The motion preview
+
+Before motion code is written, the skill can draw it. One JSON spec of proposals becomes one
+self-contained HTML page: each proposal on a frame built from the project's own colours and type,
+each card with its own mode (Calm, Medium, Bold), each group with a checkbox and a live
+"N / M chosen" count, and a summary that copies as plain text.
+
+Every number on the page is read from the skill's own files at build time, never typed into the
+preview: the mode's enter, exit, travel, stagger and cap from `SKILL.md`, the row's own values from
+`references/motion.md`, the curves from its easing table. A card set to Bold prints the Bold values
+that will actually be built, and a row the skill does not time says so instead of inventing a number.
+
+```sh
+python3 scripts/motion_preview.py rows                            # the interactions a proposal can name
+python3 scripts/motion_preview.py check assets/example-spec.json  # what each card will show
+python3 scripts/motion_preview.py build assets/example-spec.json -o preview.html --open
+```
+
+The page asks for nothing (no font, no image, no request) and always starts with full motion: it
+never reads the system's reduced-motion setting, because a preview that flattens itself to 1 ms
+defeats its purpose. The `Reduced motion` switch is a manual, preview-only toggle that shows what a
+reduced-motion visitor gets. The implementation the skill ships still honours the setting through
+the one gate in `references/motion.md` §7.
+
+Full method: `references/preview.md`.
 
 ## The audit script
 

@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger - invoices, in motion</title>
+<link rel="icon" href="data:,">
+<style>
+/* The preview page's own stylesheet.
+
+   Rules that matter here:
+   - Every animated declaration is a longhand (transition-property,
+     transition-duration, transition-timing-function, transition-delay, the
+     animation-* family). A custom property inside a shorthand is not
+     re-resolved by WebKit when it changes, so a mode or speed switch would move
+     the numbers and not the motion.
+   - The page never reads prefers-reduced-motion. It always starts with full
+     motion, and the Reduced motion control is a manual, preview-only toggle.
+   - Page chrome is neutral: the only colour that carries meaning is the
+     project's accent, taken from its own tokens. */
+
+:root{
+  --vp-w:1040px; --vp-h:1010px;
+  --bg:#0C0E0D; --panel:#141715; --panel-2:#1A1E1C; --line:#262B28;
+  --ink:#ECEFEE; --muted:#8A938F; --chip:#1F2422;
+  --accent:#B8F26A; --accent-ink:#10200A;
+  --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --speed:1;
+}
+:root[data-theme="light"]{
+  --bg:#F6F5F1; --panel:#FFFFFF; --panel-2:#F0EFEA; --line:#DCDAD2;
+  --ink:#141715; --muted:#6B716D; --chip:#EFEEE8;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+
+/* ---------- page head ---------- */
+.page{max-width:1440px;margin:0 auto;padding:40px 28px 8px}
+.kicker{font:600 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+h1{margin:14px 0 0;font-size:31px;line-height:1.08;letter-spacing:-.025em;font-weight:600}
+.sub{margin:10px 0 0;max-width:78ch;color:var(--muted);font-size:13.5px;line-height:1.6}
+
+/* ---------- sticky control bar ---------- */
+.bar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);margin-top:22px}
+.bar-inner{max-width:1440px;margin:0 auto;padding:11px 28px;display:flex;flex-wrap:wrap;
+  gap:10px 18px;align-items:center}
+.ctl{display:flex;align-items:center;gap:8px}
+.ctl-label{font:500 10.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.bar-right{margin-inline-start:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.chosen-count{font:500 11.5px/1 var(--mono);color:var(--muted)}
+.chosen-count b{color:var(--accent)}
+
+button,.btn{font:600 11px/1 var(--mono);color:var(--ink);background:var(--panel-2);
+  border:1px solid var(--line);border-radius:8px;padding:8px 11px;cursor:pointer;
+  text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button:hover,.btn:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+button:focus-visible,.btn:focus-visible,input:focus-visible+span{
+  outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;
+  background:var(--panel-2)}
+.seg button{border:0;border-radius:0;background:transparent;color:var(--muted);padding:7px 10px;
+  font-weight:600}
+.seg button+button{border-inline-start:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+
+.switch{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--ink)}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch .track{width:34px;height:19px;border-radius:999px;background:var(--panel-2);
+  border:1px solid var(--line);position:relative;transition-property:background-color,border-color;
+  transition-duration:.15s;transition-timing-function:ease-out;transition-delay:0s;flex:none}
+.switch .track::after{content:"";position:absolute;inset-block-start:2px;inset-inline-start:2px;
+  width:13px;height:13px;border-radius:999px;background:var(--muted);
+  transition-property:transform,background-color;transition-duration:.15s;
+  transition-timing-function:ease-out;transition-delay:0s}
+.switch input:checked+.track{background:var(--accent);border-color:var(--accent)}
+.switch input:checked+.track::after{transform:translateX(15px);background:var(--accent-ink)}
+.switch em{font:600 9px/1 var(--mono);letter-spacing:.1em;font-style:normal;color:var(--muted);
+  border:1px solid var(--line);border-radius:5px;padding:3px 5px;margin-inline-start:2px}
+.swatches{display:flex;gap:6px;margin-inline-start:auto}
+.sw{width:20px;height:20px;border-radius:6px;border:1px solid color-mix(in srgb,var(--ink) 14%,transparent)}
+
+/* ---------- groups ---------- */
+main{max-width:1440px;margin:0 auto;padding:8px 28px 60px}
+.group{margin-top:26px}
+.group-head{display:flex;align-items:center;gap:12px;padding:10px 0 12px;position:relative}
+.group-head h2{margin:0;font-size:13px;font-weight:600;letter-spacing:.02em}
+.group-head .count{font:500 11px/1 var(--mono);color:var(--muted);
+  border:1px solid var(--line);border-radius:999px;padding:5px 9px}
+.group-head .group-note{margin-inline-start:auto;font-size:11.5px;color:var(--muted)}
+.group-head::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;
+  background:var(--line)}
+.cards{display:grid;gap:20px;grid-template-columns:repeat(2,minmax(0,1fr));padding-top:18px}
+
+/* ---------- the choose control, used by cards and groups ---------- */
+.pick{display:inline-flex;align-items:center;gap:8px;cursor:pointer;
+  font:600 10.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick .tick{width:18px;height:18px;border-radius:5px;border:1px solid var(--line);
+  background:var(--panel-2);display:inline-flex;align-items:center;justify-content:center;
+  flex:none;transition-property:background-color,border-color;transition-duration:.12s;
+  transition-timing-function:ease-out;transition-delay:0s}
+.pick .tick::after{content:"";width:8px;height:5px;border:2px solid var(--accent-ink);
+  border-top:0;border-inline-end:0;transform:rotate(-45deg) scale(.4);opacity:0;
+  transition-property:opacity,transform;transition-duration:.12s;
+  transition-timing-function:ease-out;transition-delay:0s}
+.pick input:checked+.tick{background:var(--accent);border-color:var(--accent)}
+.pick input:checked+.tick::after{opacity:1;transform:rotate(-45deg) scale(1)}
+.pick input:checked~.pick-label{color:var(--accent)}
+.pick input:indeterminate+.tick{background:color-mix(in srgb,var(--accent) 55%,var(--panel-2));
+  border-color:var(--accent)}
+.pick input:indeterminate+.tick::after{opacity:1;transform:none;width:8px;height:0;
+  border-width:2px;border-inline-end:0;transform:rotate(0)}
+.group-head .pick .tick{width:20px;height:20px}
+
+/* ---------- a card ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  display:flex;flex-direction:column;overflow:hidden;
+  transition-property:border-color,box-shadow;transition-duration:.15s;
+  transition-timing-function:ease-out;transition-delay:0s}
+.card[data-chosen="true"]{border-color:var(--accent);
+  box-shadow:0 0 0 1px var(--accent),0 14px 40px color-mix(in srgb,var(--accent) 8%,transparent)}
+.card[data-chosen="true"] .card-head{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.card-head{display:grid;gap:10px 12px;align-items:center;padding:14px 16px;
+  border-bottom:1px solid var(--line);
+  grid-template-columns:auto minmax(0,1fr) auto auto;
+  grid-template-areas:"idx title tag pick" "modes modes modes modes"}
+.idx{grid-area:idx;font:600 11px/1 var(--mono);color:var(--accent);letter-spacing:.06em}
+.card-title{grid-area:title;font-size:13.5px;font-weight:600;letter-spacing:-.01em;min-width:0}
+.tag{grid-area:tag;justify-self:start;font:500 10px/1 var(--mono);color:var(--muted);
+  border:1px solid var(--line);border-radius:999px;padding:5px 8px;white-space:nowrap}
+.card-head .pick{grid-area:pick;justify-self:end}
+.card-modes{grid-area:modes;display:flex;align-items:center;gap:8px;min-width:0}
+.row-label{font:500 9.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted)}
+.card-modes .seg button{padding:6px 9px;font-size:10px}
+.why{margin:0;padding:12px 16px 0;color:var(--muted);font-size:12px;line-height:1.55}
+
+/* ---------- the mini page ---------- */
+.stage{padding:14px 16px 6px}
+.slot{position:relative;overflow:hidden;border-radius:12px;
+  width:calc(1040px * var(--s,.4));height:calc(1010px * var(--s,.4))}
+.frame{position:absolute;inset-block-start:0;inset-inline-start:0;
+  width:1040px;height:1010px;transform:scale(var(--s,.4));transform-origin:top left;
+  background:var(--surface);color:var(--text);border-radius:12px;overflow:hidden;
+  border:1px solid var(--border)}
+.chrome{display:flex;align-items:center;gap:10px;padding:9px 14px;
+  border-bottom:1px solid var(--border);background:var(--surface-alt)}
+.chrome .dots{display:flex;gap:5px}
+.chrome .dots i{width:7px;height:7px;border-radius:999px;background:var(--border)}
+.chrome .url{font:500 10.5px/1 var(--mono);color:var(--muted)}
+.screen{position:absolute;inset-block-start:40px;inset-inline:0;bottom:0;
+  padding:24px 28px;display:flex;flex-direction:column;gap:calc(var(--unit) * 1.5);
+  overflow:hidden}
+
+/* the project's own type scale */
+.t-display{font:var(--w-display) var(--size-display)/var(--lh-display) "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing:var(--tr-display);margin:0}
+.t-title{font:var(--w-title) var(--size-title)/var(--lh-title) "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing:var(--tr-title)}
+.t-body{font:var(--w-body) var(--size-body)/var(--lh-body) "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing:var(--tr-body);margin:0}
+.t-label{font:var(--w-label) var(--size-label)/var(--lh-label) "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing:var(--tr-label)}
+
+/* the project's blocks */
+.b-nav{display:flex;align-items:center;gap:18px;padding-bottom:calc(var(--unit) * 2);
+  border-bottom:1px solid var(--border)}
+.b-nav .brand{font:var(--w-title) var(--size-title)/1 "Instrument Sans", ui-sans-serif, system-ui, sans-serif;letter-spacing:-.02em}
+.b-nav .links{display:flex;gap:16px;color:var(--muted)}
+.b-nav .link{font:var(--w-body) var(--size-body)/1 "Instrument Sans", ui-sans-serif, system-ui, sans-serif}
+.b-nav .pill{margin-inline-start:auto;background:var(--accent);color:var(--on-accent);
+  border-radius:var(--r-button);padding:9px 14px;font:var(--w-label) 11px/1 "Instrument Sans", ui-sans-serif, system-ui, sans-serif}
+.b-text{color:var(--muted);max-width:62ch}
+.b-button{background:var(--accent);color:var(--on-accent);border-radius:var(--r-button);
+  min-height:46px;display:flex;align-items:center;justify-content:center;
+  font:var(--w-label) 13px/1 "Instrument Sans", ui-sans-serif, system-ui, sans-serif}
+.b-button.ghost{background:transparent;color:var(--text);border:1px solid var(--border)}
+.b-card{background:var(--surface-alt);border:1px solid var(--border);border-radius:var(--r-card);
+  padding:calc(var(--unit) * 3);display:flex;flex-direction:column;gap:calc(var(--unit) * 1.5)}
+.b-card .hd{display:flex;align-items:baseline;gap:8px}
+.b-card .hd .spacer{flex:1}
+.b-card .meta{color:var(--muted)}
+.b-card .kv{display:flex;justify-content:space-between;gap:12px;
+  padding-top:calc(var(--unit) * 1.5);border-top:1px solid var(--border)}
+.b-card .kv .k{color:var(--muted)}
+.b-row{display:flex;align-items:center;gap:calc(var(--unit) * 2);
+  padding:calc(var(--unit) * 2) 0;border-bottom:1px solid var(--border)}
+.b-row .dot{width:26px;height:26px;border-radius:999px;background:var(--surface-alt);
+  border:1px solid var(--border);flex:none}
+.b-row .col{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.b-row .col .sub{color:var(--muted)}
+.b-row .val{white-space:nowrap}
+.b-chips{display:flex;gap:8px;flex-wrap:wrap}
+.b-chips .chip{border:1px solid var(--border);border-radius:999px;padding:7px 13px;
+  color:var(--muted)}
+.b-chips .chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.b-field{display:flex;flex-direction:column;gap:6px}
+.b-field .lab{color:var(--muted)}
+.b-field .box{border:1px solid var(--border);border-radius:var(--r-button);
+  padding:calc(var(--unit) * 1.5) calc(var(--unit) * 2);background:var(--surface)}
+.b-stat{display:flex;flex-direction:column;gap:4px}
+.b-stat .cap{color:var(--muted)}
+.b-badge{align-self:flex-start;background:color-mix(in srgb,var(--accent) 16%,var(--surface-alt));
+  color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,var(--border));
+  border-radius:999px;padding:8px 13px;font:var(--w-label) 11.5px/1 "Instrument Sans", ui-sans-serif, system-ui, sans-serif}
+.b-badge.muted{background:var(--surface-alt);color:var(--muted);border-color:var(--border)}
+.b-media{width:100%;border-radius:var(--r-card);border:1px solid var(--border);
+  background:linear-gradient(160deg,var(--surface-alt),var(--surface))}
+.b-divider{height:1px;background:var(--border)}
+.b-grow{flex:1}
+
+/* ---------- the demo motion: longhands only ---------- */
+.stage [data-mid]{transition-property:opacity,transform;
+  transition-duration:calc(var(--dur-enter,0ms) * var(--speed));
+  transition-timing-function:var(--ease-curve,ease-out);
+  transition-delay:calc(var(--i,0) * var(--stagger,0ms) * var(--speed))}
+.stage [data-mid].from{opacity:var(--from-opacity,1);
+  transform:translate3d(var(--from-x,0px),var(--from-y,0px),0) scale(var(--from-scale,1))}
+.stage [data-mid].to{opacity:var(--to-opacity,1);
+  transform:translate3d(var(--to-x,0px),var(--to-y,0px),0) scale(var(--to-scale,1))}
+.stage.snap [data-mid]{transition-duration:0s}
+.stage.exiting [data-mid]{transition-duration:calc(var(--dur-exit,0ms) * var(--speed))}
+
+.card[data-shape="anim:shake"] .stage [data-mid].to{animation-name:mp-shake;
+  animation-duration:calc(var(--dur-enter,0ms) * var(--speed));
+  animation-timing-function:var(--ease-curve,ease-out);animation-fill-mode:both;
+  animation-iteration-count:1;animation-delay:0s}
+.card[data-shape="anim:pop"] .stage [data-mid].to{animation-name:mp-pop;
+  animation-duration:calc(var(--dur-enter,0ms) * var(--speed));
+  animation-timing-function:var(--ease-curve,ease-out);animation-fill-mode:both;
+  animation-iteration-count:1;animation-delay:0s}
+.card[data-shape="anim:sweep"] .stage [data-mid]{position:relative;overflow:hidden}
+.card[data-shape="anim:sweep"] .stage [data-mid]::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 30%,transparent),
+  transparent);transform:translate3d(-100%,0,0);opacity:0}
+.card[data-shape="anim:sweep"] .stage [data-mid].to::after{animation-name:mp-sweep;
+  animation-duration:calc(var(--dur-enter,0ms) * var(--speed));
+  animation-timing-function:var(--ease-curve,ease-out);animation-iteration-count:1;
+  animation-fill-mode:both;opacity:1}
+.card[data-shape="anim:pulse"] .stage [data-mid].to{animation-name:mp-pulse;
+  animation-duration:calc(var(--dur-enter,0ms) * var(--speed));
+  animation-timing-function:var(--ease-curve,ease-out);animation-fill-mode:both;
+  animation-iteration-count:1;animation-delay:0s}
+@keyframes mp-shake{0%,100%{transform:translate3d(0,0,0)}
+  33%{transform:translate3d(calc(-1 * var(--dist,4px)),0,0)}
+  66%{transform:translate3d(var(--dist,4px),0,0)}}
+@keyframes mp-pop{0%{transform:scale(1)}55%{transform:scale(var(--pop,1.08))}100%{transform:scale(1)}}
+@keyframes mp-sweep{0%{transform:translate3d(-100%,0,0)}100%{transform:translate3d(100%,0,0)}}
+@keyframes mp-pulse{0%,100%{opacity:.45}50%{opacity:1}}
+
+/* the reduced-motion preview toggle: the skill's 1ms gate, on request only */
+body.reduce .stage [data-mid]{transition-duration:1ms;transition-delay:0ms}
+body.reduce .card [data-mid].to{animation-duration:1ms}
+
+/* ---------- numbers, code, controls ---------- */
+.panel{display:none}
+.card[data-mode="calm"] .panel[data-mode="calm"],
+.card[data-mode="medium"] .panel[data-mode="medium"],
+.card[data-mode="bold"] .panel[data-mode="bold"]{display:block}
+.nums{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px;margin:0;
+  padding:14px 16px 6px;border-top:1px solid var(--line);font-size:12px}
+.nums dt{color:var(--muted);white-space:nowrap}
+.nums dd{margin:0;font:11.5px/1.5 var(--mono);word-break:break-word}
+.nums dd b{color:var(--accent);font-weight:600}
+details.code{margin:6px 16px 12px;border-top:1px solid var(--line);padding-top:9px}
+summary{cursor:pointer;font:500 11px/1.7 var(--mono);color:var(--muted)}
+summary::marker{color:var(--accent)}
+pre{margin:8px 0 0;padding:11px 12px;background:var(--panel-2);border:1px solid var(--line);
+  border-radius:9px;overflow-x:auto;font:11.5px/1.65 var(--mono)}
+.note{margin:0;padding:0 16px 10px;color:var(--muted);font-size:11.5px;line-height:1.55}
+.controls{display:flex;align-items:center;gap:10px;margin-top:auto;padding:12px 16px;
+  border-top:1px solid var(--line)}
+.controls .hint{font:500 10.5px/1.4 var(--mono);color:var(--muted)}
+
+/* ---------- summary ---------- */
+.summary{max-width:1440px;margin:0 auto;padding:0 28px 70px}
+.summary-inner{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  padding:20px 22px}
+.summary-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.summary-head h2{margin:0;font-size:15px;font-weight:600}
+.summary-head .chosen-count{margin-inline-start:auto}
+.summary pre{margin-top:14px;max-height:340px;overflow:auto;white-space:pre-wrap}
+.summary .hintline{margin:10px 0 0;font-size:11.5px;color:var(--muted)}
+footer.page{max-width:1440px;margin:0 auto;padding:0 28px 70px;color:var(--muted);
+  font-size:12px;line-height:1.7}
+
+/* ---------- narrower screens ---------- */
+@media(max-width:1000px){
+  .cards{grid-template-columns:1fr}
+  .page{padding:28px 18px 6px}
+  .bar-inner{padding:10px 18px}
+  main,.summary,footer.page{padding-inline:18px}
+  h1{font-size:25px}
+}
+@media(max-width:600px){
+  .group-head{flex-wrap:wrap;gap:8px 10px}
+  .group-head .group-note{display:none}
+  .bar-right{width:100%;margin-inline-start:0;justify-content:space-between}
+  .swatches{display:none}
+  .card-head{display:flex;flex-wrap:wrap;gap:10px}
+  .card-head .idx{order:1}
+  .card-head .card-title{order:2;flex:1 1 60%}
+  .card-head .card-modes{order:3;flex:1 1 auto}
+  .card-head .pick{order:4;margin-inline-start:auto}
+  .card-head .tag{order:5;flex:1 0 100%}
+  .stage{padding:12px 12px 4px}
+  .nums{padding:12px 12px 6px}
+  details.code{margin-inline:12px}
+  .note{padding-inline:12px}
+  .controls{padding:12px}
+  .summary-inner{padding:16px}
+}
+
+</style>
+</head>
+<body>
+
+<header class="page">
+  <div class="kicker">Motion preview</div>
+  <h1>Ledger - invoices, in motion</h1>
+  <p class="sub">Eleven proposed motions for one invoices page, in six groups. Every number on a card is read from the skill&#x27;s own tables (SKILL.md for the mode, references/motion.md for the row), never typed into the preview.</p>
+</header>
+
+<div class="bar" role="region" aria-label="Preview controls">
+  <div class="bar-inner">
+    <div class="ctl">
+      <span class="ctl-label" id="mode-all-label">Mode &middot; all</span>
+      <div class="seg" role="group" aria-labelledby="mode-all-label">
+        <button type="button" data-all-mode="calm" aria-pressed="false">Calm</button>
+        <button type="button" data-all-mode="medium" aria-pressed="true">Medium</button>
+        <button type="button" data-all-mode="bold" aria-pressed="false">Bold</button>
+      </div>
+    </div>
+    <div class="ctl">
+      <span class="ctl-label" id="speed-label">Speed</span>
+      <div class="seg" role="group" aria-labelledby="speed-label">
+        <button type="button" data-speed="1" aria-pressed="true">1x</button>
+        <button type="button" data-speed="0.5" aria-pressed="false">0.5x</button>
+        <button type="button" data-speed="0.25" aria-pressed="false">0.25x</button>
+      </div>
+    </div>
+    <div class="ctl">
+      <span class="ctl-label" id="theme-label">Theme</span>
+      <div class="seg" role="group" aria-labelledby="theme-label">
+        <button type="button" data-theme-opt="dark" aria-pressed="true">Dark</button>
+        <button type="button" data-theme-opt="light" aria-pressed="false">Light</button>
+      </div>
+    </div>
+    <label class="switch" title="Preview-only toggle: shows what a reduced-motion visitor gets">
+      <input type="checkbox" id="reduce">
+      <span class="track" aria-hidden="true"></span>
+      <span>Reduced motion <em>PREVIEW ONLY</em></span>
+    </label>
+    <div class="bar-right">
+      <span class="chosen-count" id="chosen-count"><b>0</b> / 11 chosen</span>
+      <button type="button" id="replay-all">Replay all</button>
+      <a class="btn" href="#summary">Summary</a>
+    </div>
+  </div>
+</div>
+
+<main>
+<section class="group" data-group="navigation"><header class="group-head"><label class="pick"><input type="checkbox" data-act="choose-group"><span class="tick" aria-hidden="true"></span></label><h2>Navigation</h2><span class="count" data-count="2">0 / 2 chosen</span><span class="group-note">each card shows the skill&#x27;s own numbers for its mode</span></header><div class="cards"><section class="card" data-proposal="route-rise" data-group="navigation" data-mode="bold" data-chosen="false" data-shape="fade-scale-rise"><div class="card-head"><span class="idx">01</span><span class="card-title">The new route rises into place</span><span class="tag">route-page-change</span><label class="pick"><input type="checkbox" data-act="choose"><span class="tick" aria-hidden="true"></span><span class="pick-label">Chosen</span></label><div class="card-modes"><span class="row-label">Mode</span><div class="seg" role="group" aria-label="Mode for this card"><button type="button" data-mode="calm" aria-pressed="false">Calm</button><button type="button" data-mode="medium" aria-pressed="false">Medium</button><button type="button" data-mode="bold" aria-pressed="true">Bold</button></div></div></div><p class="why">A forward navigation has to read as forward. The heading and its line arrive together, the old page leaves in the opposite direction.</p><div class="stage"><div class="slot"><div class="frame" style="--surface:#0F1211;--surface-alt:#161B19;--text:#ECEFEE;--muted:#8A938F;--accent:#B8F26A;--on-accent:#10200A;--border:#262E2A;--unit:8px;--r-card:14px;--r-button:10px;--size-display:40px;--w-display:600;--lh-display:1.1;--tr-display:-0.8px;--size-title:18px;--w-title:600;--lh-title:1.25;--tr-title:-0.2px;--size-body:14px;--w-body:400;--lh-body:1.5;--tr-body:0px;--size-label:11.5px;--w-label:500;--lh-label:1.2;--tr-label:0.4px" dir="ltr"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">Ledger · Invoices</span></div><div class="screen" data-mid="page"><div class="b-nav" data-mid="nav"><span class="brand">Ledger</span><span class="links"><span class="link">Overview</span><span class="link">Invoices</span><span class="link">Clients</span></span><span class="pill">New invoice</span></div><p class="b-heading t-display" data-mid="hero">Invoices, without the chase.</p><p class="b-text t-body" data-mid="sub">Send, track and reconcile in one place. Ledger reads your bank feed, so nothing sits unpaid for weeks without anyone noticing.</p><div class="b-chips" data-mid="filters"><span class="chip t-label">All</span><span class="chip t-label">Draft</span><span class="chip t-label on">Sent</span><span class="chip t-label">Overdue</span></div><div class="b-field" data-mid="field"><span class="t-label lab">Search invoices</span><span class="box t-body">acme</span></div><div class="b-stat" data-mid="stat"><span class="t-label cap">Outstanding</span><span class="t-display">€18,420</span></div><div class="b-row" data-mid="row1"><span class="dot"></span><div class="col"><span class="t-body">Acme Studio</span><span class="t-label sub">INV-0142 · due 16 Dec</span></div><span class="t-body val">€4,200</span></div><div class="b-row" data-mid="row2"><span class="dot"></span><div class="col"><span class="t-body">Northwind Labs</span><span class="t-label sub">INV-0141 · 12 days late</span></div><span class="t-body val">€9,800</span></div><div class="b-row" data-mid="row3"><span class="dot"></span><div class="col"><span class="t-body">Bakery Nine</span><span class="t-label sub">INV-0140 · due 21 Dec</span></div><span class="t-body val">€4,420</span></div><div class="b-card" data-mid="card"><div class="hd"><span class="t-title">Acme Studio</span><span class="spacer"></span><span class="t-label meta">INV-0142</span></div><div class="kv"><span class="t-body k">Issued</span><span class="t-body">2 December</span></div><div class="kv"><span class="t-body k">Due</span><span class="t-body">16 December</span></div></div><div class="b-space b-grow"></div><div class="b-badge" data-mid="toast">Reminder sent to Mira</div><div class="b-button" data-mid="cta">Send reminder</div></div></div></div></div><div class="panel" data-mode="calm"><dl class="nums"><dt>Row</dt><dd><b>route-page-change</b> · calm · Route / page change</dd><dt>Pattern</dt><dd>View Transitions (`startViewTransition` or `@view-transition`), fallback: a fade on the new content</dd><dt>Enter</dt><dd><b>250 ms</b></dd><dt>Exit</dt><dd>200 ms</dd><dt>Travel</dt><dd>8 px rise</dd><dt>Stagger</dt><dd>none, all 2 together</dd><dt>Easing</dt><dd>ease-out · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>250 ms</b> · within the 450 ms cap</dd><dt>Skill</dt><dd>&ldquo;250 ms fade + 8px rise, ease-out; exit 200 ms ease-in&rdquo; · references/motion.md §1, calm column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* route-rise - calm, from references/motion.md §1, calm column */
+.hero,
+.sub {
+  transition-property: opacity, transform;
+  transition-duration: 250ms;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .hero { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="medium"><dl class="nums"><dt>Row</dt><dd><b>route-page-change</b> · medium · Route / page change</dd><dt>Pattern</dt><dd>View Transitions (`startViewTransition` or `@view-transition`), fallback: a fade on the new content</dd><dt>Enter</dt><dd><b>600 ms</b></dd><dt>Exit</dt><dd>400 ms</dd><dt>Travel</dt><dd>16 px rise</dd><dt>Stagger</dt><dd>none, all 2 together</dd><dt>Easing</dt><dd>ease-in · cubic-bezier(0.32, 0, 0.67, 0)</dd><dt>Total</dt><dd><b>600 ms</b> · within the 950 ms cap</dd><dt>Skill</dt><dd>&ldquo;600 ms fade + 16px rise; exit 400 ms ease-in&rdquo; · references/motion.md §1, medium column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* route-rise - medium, from references/motion.md §1, medium column */
+.hero,
+.sub {
+  transition-property: opacity, transform;
+  transition-duration: 600ms;
+  transition-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .hero { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="bold"><dl class="nums"><dt>Row</dt><dd><b>route-page-change</b> · bold · Route / page change</dd><dt>Pattern</dt><dd>View Transitions (`startViewTransition` or `@view-transition`), fallback: a fade on the new content</dd><dt>Enter</dt><dd><b>950 ms</b></dd><dt>Exit</dt><dd>500 ms</dd><dt>Travel</dt><dd>26 px rise</dd><dt>Scale</dt><dd>0.85 to 1</dd><dt>Stagger</dt><dd>none, all 2 together</dd><dt>Easing</dt><dd>ease-out quint · cubic-bezier(0.22, 1, 0.36, 1)</dd><dt>Total</dt><dd><b>950 ms</b> · within the 1400 ms cap</dd><dt>Skill</dt><dd>&ldquo;950 ms fade + 26px + scale 0.85→1, ease-out quint; exit 500 ms; outgoing page parallax 0.25&rdquo; · references/motion.md §1, bold column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* route-rise - bold, from references/motion.md §1, bold column */
+.hero,
+.sub {
+  transition-property: opacity, transform;
+  transition-duration: 950ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .hero { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="controls"><button type="button" data-act="replay">Replay</button><span class="hint">Route / page change</span></div></section><section class="card" data-proposal="tabs-swap" data-group="navigation" data-mode="medium" data-chosen="false" data-shape="fade-slide"><div class="card-head"><span class="idx">02</span><span class="card-title">The list slides in the direction you moved</span><span class="tag">tab-segmented-content</span><label class="pick"><input type="checkbox" data-act="choose"><span class="tick" aria-hidden="true"></span><span class="pick-label">Chosen</span></label><div class="card-modes"><span class="row-label">Mode</span><div class="seg" role="group" aria-label="Mode for this card"><button type="button" data-mode="calm" aria-pressed="false">Calm</button><button type="button" data-mode="medium" aria-pressed="true">Medium</button><button type="button" data-mode="bold" aria-pressed="false">Bold</button></div></div></div><p class="why">The filters are a segmented control, so the panel follows the direction of travel and the tab itself never jumps.</p><div class="stage"><div class="slot"><div class="frame" style="--surface:#0F1211;--surface-alt:#161B19;--text:#ECEFEE;--muted:#8A938F;--accent:#B8F26A;--on-accent:#10200A;--border:#262E2A;--unit:8px;--r-card:14px;--r-button:10px;--size-display:40px;--w-display:600;--lh-display:1.1;--tr-display:-0.8px;--size-title:18px;--w-title:600;--lh-title:1.25;--tr-title:-0.2px;--size-body:14px;--w-body:400;--lh-body:1.5;--tr-body:0px;--size-label:11.5px;--w-label:500;--lh-label:1.2;--tr-label:0.4px" dir="ltr"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">Ledger · Invoices</span></div><div class="screen" data-mid="page"><div class="b-nav" data-mid="nav"><span class="brand">Ledger</span><span class="links"><span class="link">Overview</span><span class="link">Invoices</span><span class="link">Clients</span></span><span class="pill">New invoice</span></div><p class="b-heading t-display" data-mid="hero">Invoices, without the chase.</p><p class="b-text t-body" data-mid="sub">Send, track and reconcile in one place. Ledger reads your bank feed, so nothing sits unpaid for weeks without anyone noticing.</p><div class="b-chips" data-mid="filters"><span class="chip t-label">All</span><span class="chip t-label">Draft</span><span class="chip t-label on">Sent</span><span class="chip t-label">Overdue</span></div><div class="b-field" data-mid="field"><span class="t-label lab">Search invoices</span><span class="box t-body">acme</span></div><div class="b-stat" data-mid="stat"><span class="t-label cap">Outstanding</span><span class="t-display">€18,420</span></div><div class="b-row" data-mid="row1"><span class="dot"></span><div class="col"><span class="t-body">Acme Studio</span><span class="t-label sub">INV-0142 · due 16 Dec</span></div><span class="t-body val">€4,200</span></div><div class="b-row" data-mid="row2"><span class="dot"></span><div class="col"><span class="t-body">Northwind Labs</span><span class="t-label sub">INV-0141 · 12 days late</span></div><span class="t-body val">€9,800</span></div><div class="b-row" data-mid="row3"><span class="dot"></span><div class="col"><span class="t-body">Bakery Nine</span><span class="t-label sub">INV-0140 · due 21 Dec</span></div><span class="t-body val">€4,420</span></div><div class="b-card" data-mid="card"><div class="hd"><span class="t-title">Acme Studio</span><span class="spacer"></span><span class="t-label meta">INV-0142</span></div><div class="kv"><span class="t-body k">Issued</span><span class="t-body">2 December</span></div><div class="kv"><span class="t-body k">Due</span><span class="t-body">16 December</span></div></div><div class="b-space b-grow"></div><div class="b-badge" data-mid="toast">Reminder sent to Mira</div><div class="b-button" data-mid="cta">Send reminder</div></div></div></div></div><div class="panel" data-mode="calm"><dl class="nums"><dt>Row</dt><dd><b>tab-segmented-content</b> · calm · Tab / segmented content</dd><dt>Pattern</dt><dd>Keyed wrapper + `@keyframes` fade, or a View Transition on the panel</dd><dt>Enter</dt><dd><b>140 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>slide</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>140 ms</b> · within the 450 ms cap</dd><dt>Skill</dt><dd>&ldquo;140 ms fade, no travel&rdquo; · references/motion.md §1, calm column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* tabs-swap - calm, from references/motion.md §1, calm column */
+.card {
+  transition-property: opacity, transform;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .card { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="medium"><dl class="nums"><dt>Row</dt><dd><b>tab-segmented-content</b> · medium · Tab / segmented content</dd><dt>Pattern</dt><dd>Keyed wrapper + `@keyframes` fade, or a View Transition on the panel</dd><dt>Enter</dt><dd><b>220 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>8 px slide</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>220 ms</b> · within the 950 ms cap</dd><dt>Skill</dt><dd>&ldquo;220 ms fade + 8px slide in the direction of travel&rdquo; · references/motion.md §1, medium column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* tabs-swap - medium, from references/motion.md §1, medium column */
+.card {
+  transition-property: opacity, transform;
+  transition-duration: 220ms;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .card { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="bold"><dl class="nums"><dt>Row</dt><dd><b>tab-segmented-content</b> · bold · Tab / segmented content</dd><dt>Pattern</dt><dd>Keyed wrapper + `@keyframes` fade, or a View Transition on the panel</dd><dt>Enter</dt><dd><b>320 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>16 px slide</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out quint · cubic-bezier(0.22, 1, 0.36, 1)</dd><dt>Total</dt><dd><b>320 ms</b> · within the 1400 ms cap</dd><dt>Skill</dt><dd>&ldquo;320 ms fade + 16px slide + 35 ms stagger of rows&rdquo; · references/motion.md §1, bold column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* tabs-swap - bold, from references/motion.md §1, bold column */
+.card {
+  transition-property: opacity, transform;
+  transition-duration: 320ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: 0ms;
+}
+
+/* stagger: 35ms between items, max 6 - the index is already in the markup */
+.card { transition-delay: calc(min(var(--i, 0), 5) * 35ms); }
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .card { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="controls"><button type="button" data-act="replay">Replay</button><span class="hint">Tab / segmented content</span></div></section></div></section><section class="group" data-group="lists"><header class="group-head"><label class="pick"><input type="checkbox" data-act="choose-group"><span class="tick" aria-hidden="true"></span></label><h2>Lists</h2><span class="count" data-count="2">0 / 2 chosen</span><span class="group-note">each card shows the skill&#x27;s own numbers for its mode</span></header><div class="cards"><section class="card" data-proposal="rows-stagger" data-group="lists" data-mode="medium" data-chosen="false" data-shape="fade-rise"><div class="card-head"><span class="idx">03</span><span class="card-title">Three invoices arrive in order</span><span class="tag">list-item-enter</span><label class="pick"><input type="checkbox" data-act="choose"><span class="tick" aria-hidden="true"></span><span class="pick-label">Chosen</span></label><div class="card-modes"><span class="row-label">Mode</span><div class="seg" role="group" aria-label="Mode for this card"><button type="button" data-mode="calm" aria-pressed="false">Calm</button><button type="button" data-mode="medium" aria-pressed="true">Medium</button><button type="button" data-mode="bold" aria-pressed="false">Bold</button></div></div></div><p class="why">The stagger only covers the first screenful, and the cap keeps the third row from waiting on a long queue.</p><div class="stage"><div class="slot"><div class="frame" style="--surface:#0F1211;--surface-alt:#161B19;--text:#ECEFEE;--muted:#8A938F;--accent:#B8F26A;--on-accent:#10200A;--border:#262E2A;--unit:8px;--r-card:14px;--r-button:10px;--size-display:40px;--w-display:600;--lh-display:1.1;--tr-display:-0.8px;--size-title:18px;--w-title:600;--lh-title:1.25;--tr-title:-0.2px;--size-body:14px;--w-body:400;--lh-body:1.5;--tr-body:0px;--size-label:11.5px;--w-label:500;--lh-label:1.2;--tr-label:0.4px" dir="ltr"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">Ledger · Invoices</span></div><div class="screen" data-mid="page"><div class="b-nav" data-mid="nav"><span class="brand">Ledger</span><span class="links"><span class="link">Overview</span><span class="link">Invoices</span><span class="link">Clients</span></span><span class="pill">New invoice</span></div><p class="b-heading t-display" data-mid="hero">Invoices, without the chase.</p><p class="b-text t-body" data-mid="sub">Send, track and reconcile in one place. Ledger reads your bank feed, so nothing sits unpaid for weeks without anyone noticing.</p><div class="b-chips" data-mid="filters"><span class="chip t-label">All</span><span class="chip t-label">Draft</span><span class="chip t-label on">Sent</span><span class="chip t-label">Overdue</span></div><div class="b-field" data-mid="field"><span class="t-label lab">Search invoices</span><span class="box t-body">acme</span></div><div class="b-stat" data-mid="stat"><span class="t-label cap">Outstanding</span><span class="t-display">€18,420</span></div><div class="b-row" data-mid="row1"><span class="dot"></span><div class="col"><span class="t-body">Acme Studio</span><span class="t-label sub">INV-0142 · due 16 Dec</span></div><span class="t-body val">€4,200</span></div><div class="b-row" data-mid="row2"><span class="dot"></span><div class="col"><span class="t-body">Northwind Labs</span><span class="t-label sub">INV-0141 · 12 days late</span></div><span class="t-body val">€9,800</span></div><div class="b-row" data-mid="row3"><span class="dot"></span><div class="col"><span class="t-body">Bakery Nine</span><span class="t-label sub">INV-0140 · due 21 Dec</span></div><span class="t-body val">€4,420</span></div><div class="b-card" data-mid="card"><div class="hd"><span class="t-title">Acme Studio</span><span class="spacer"></span><span class="t-label meta">INV-0142</span></div><div class="kv"><span class="t-body k">Issued</span><span class="t-body">2 December</span></div><div class="kv"><span class="t-body k">Due</span><span class="t-body">16 December</span></div></div><div class="b-space b-grow"></div><div class="b-badge" data-mid="toast">Reminder sent to Mira</div><div class="b-button" data-mid="cta">Send reminder</div></div></div></div></div><div class="panel" data-mode="calm"><dl class="nums"><dt>Row</dt><dd><b>list-item-enter</b> · calm · List item enter</dd><dt>Pattern</dt><dd>`@keyframes` on mount, `animation-delay: calc(var(--i) * var(--stagger))`</dd><dt>Enter</dt><dd><b>220 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>8 px rise</dd><dt>Stagger</dt><dd>none, all 3 together</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>220 ms</b> · within the 450 ms cap</dd><dt>Skill</dt><dd>&ldquo;220 ms fade + 8px rise, no stagger&rdquo; · references/motion.md §1, calm column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* rows-stagger - calm, from references/motion.md §1, calm column */
+.row1,
+.row2,
+.row3 {
+  transition-property: opacity, transform;
+  transition-duration: 220ms;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .row1 { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="medium"><dl class="nums"><dt>Row</dt><dd><b>list-item-enter</b> · medium · List item enter</dd><dt>Pattern</dt><dd>`@keyframes` on mount, `animation-delay: calc(var(--i) * var(--stagger))`</dd><dt>Enter</dt><dd><b>450 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>16 px rise</dd><dt>Stagger</dt><dd><b>35 ms</b> between items, max 5 (3 items, 70 ms spread)</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>520 ms</b> · within the 950 ms cap</dd><dt>Skill</dt><dd>&ldquo;450 ms fade + 16px rise, 35 ms stagger, max 5&rdquo; · references/motion.md §1, medium column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* rows-stagger - medium, from references/motion.md §1, medium column */
+.row1,
+.row2,
+.row3 {
+  transition-property: opacity, transform;
+  transition-duration: 450ms;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  transition-delay: 0ms;
+}
+
+/* stagger: 35ms between items, max 5 - the index is already in the markup */
+.row1 { transition-delay: calc(min(var(--i, 0), 4) * 35ms); }
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .row1 { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="bold"><dl class="nums"><dt>Row</dt><dd><b>list-item-enter</b> · bold · List item enter</dd><dt>Pattern</dt><dd>`@keyframes` on mount, `animation-delay: calc(var(--i) * var(--stagger))`</dd><dt>Enter</dt><dd><b>700 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>26 px rise</dd><dt>Scale</dt><dd>0.92 to 1</dd><dt>Stagger</dt><dd><b>55 ms</b> between items, max 6 (3 items, 110 ms spread)</dd><dt>Easing</dt><dd>ease-out quint · cubic-bezier(0.22, 1, 0.36, 1)</dd><dt>Total</dt><dd><b>810 ms</b> · within the 1400 ms cap</dd><dt>Skill</dt><dd>&ldquo;700 ms fade + 26px rise + scale 0.92, 55 ms stagger, max 6&rdquo; · references/motion.md §1, bold column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* rows-stagger - bold, from references/motion.md §1, bold column */
+.row1,
+.row2,
+.row3 {
+  transition-property: opacity, transform;
+  transition-duration: 700ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: 0ms;
+}
+
+/* stagger: 55ms between items, max 6 - the index is already in the markup */
+.row1 { transition-delay: calc(min(var(--i, 0), 5) * 55ms); }
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .row1 { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="controls"><button type="button" data-act="replay">Replay</button><span class="hint">List item enter</span></div></section><section class="card" data-proposal="row-removed" data-group="lists" data-mode="medium" data-chosen="false" data-shape="fade-slide"><div class="card-head"><span class="idx">04</span><span class="card-title">A settled invoice leaves without a jump</span><span class="tag">list-item-remove</span><label class="pick"><input type="checkbox" data-act="choose"><span class="tick" aria-hidden="true"></span><span class="pick-label">Chosen</span></label><div class="card-modes"><span class="row-label">Mode</span><div class="seg" role="group" aria-label="Mode for this card"><button type="button" data-mode="calm" aria-pressed="false">Calm</button><button type="button" data-mode="medium" aria-pressed="true">Medium</button><button type="button" data-mode="bold" aria-pressed="false">Bold</button></div></div></div><p class="why">The row leaves with a slide and a fade, and the rows under it close the gap with FLIP rather than a height animation.</p><div class="stage"><div class="slot"><div class="frame" style="--surface:#0F1211;--surface-alt:#161B19;--text:#ECEFEE;--muted:#8A938F;--accent:#B8F26A;--on-accent:#10200A;--border:#262E2A;--unit:8px;--r-card:14px;--r-button:10px;--size-display:40px;--w-display:600;--lh-display:1.1;--tr-display:-0.8px;--size-title:18px;--w-title:600;--lh-title:1.25;--tr-title:-0.2px;--size-body:14px;--w-body:400;--lh-body:1.5;--tr-body:0px;--size-label:11.5px;--w-label:500;--lh-label:1.2;--tr-label:0.4px" dir="ltr"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">Ledger · Invoices</span></div><div class="screen" data-mid="page"><div class="b-nav" data-mid="nav"><span class="brand">Ledger</span><span class="links"><span class="link">Overview</span><span class="link">Invoices</span><span class="link">Clients</span></span><span class="pill">New invoice</span></div><p class="b-heading t-display" data-mid="hero">Invoices, without the chase.</p><p class="b-text t-body" data-mid="sub">Send, track and reconcile in one place. Ledger reads your bank feed, so nothing sits unpaid for weeks without anyone noticing.</p><div class="b-chips" data-mid="filters"><span class="chip t-label">All</span><span class="chip t-label">Draft</span><span class="chip t-label on">Sent</span><span class="chip t-label">Overdue</span></div><div class="b-field" data-mid="field"><span class="t-label lab">Search invoices</span><span class="box t-body">acme</span></div><div class="b-stat" data-mid="stat"><span class="t-label cap">Outstanding</span><span class="t-display">€18,420</span></div><div class="b-row" data-mid="row1"><span class="dot"></span><div class="col"><span class="t-body">Acme Studio</span><span class="t-label sub">INV-0142 · due 16 Dec</span></div><span class="t-body val">€4,200</span></div><div class="b-row" data-mid="row2"><span class="dot"></span><div class="col"><span class="t-body">Northwind Labs</span><span class="t-label sub">INV-0141 · 12 days late</span></div><span class="t-body val">€9,800</span></div><div class="b-row" data-mid="row3"><span class="dot"></span><div class="col"><span class="t-body">Bakery Nine</span><span class="t-label sub">INV-0140 · due 21 Dec</span></div><span class="t-body val">€4,420</span></div><div class="b-card" data-mid="card"><div class="hd"><span class="t-title">Acme Studio</span><span class="spacer"></span><span class="t-label meta">INV-0142</span></div><div class="kv"><span class="t-body k">Issued</span><span class="t-body">2 December</span></div><div class="kv"><span class="t-body k">Due</span><span class="t-body">16 December</span></div></div><div class="b-space b-grow"></div><div class="b-badge" data-mid="toast">Reminder sent to Mira</div><div class="b-button" data-mid="cta">Send reminder</div></div></div></div></div><div class="panel" data-mode="calm"><dl class="nums"><dt>Row</dt><dd><b>list-item-remove</b> · calm · List item remove</dd><dt>Pattern</dt><dd>WAAPI `animate()` or a CSS class with `transition`; FLIP for the reflow</dd><dt>Enter</dt><dd><b>200 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>slide</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>200 ms</b> · within the 450 ms cap</dd><dt>Skill</dt><dd>&ldquo;200 ms fade&rdquo; · references/motion.md §1, calm column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* row-removed - calm, from references/motion.md §1, calm column */
+.row2 {
+  transition-property: opacity, transform;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .row2 { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="medium"><dl class="nums"><dt>Row</dt><dd><b>list-item-remove</b> · medium · List item remove</dd><dt>Pattern</dt><dd>WAAPI `animate()` or a CSS class with `transition`; FLIP for the reflow</dd><dt>Enter</dt><dd><b>350 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>12 px slide</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>350 ms</b> · within the 950 ms cap</dd><dt>Skill</dt><dd>&ldquo;350 ms fade + 12px slide + height collapse&rdquo; · references/motion.md §1, medium column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* row-removed - medium, from references/motion.md §1, medium column */
+.row2 {
+  transition-property: opacity, transform;
+  transition-duration: 350ms;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .row2 { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="bold"><dl class="nums"><dt>Row</dt><dd><b>list-item-remove</b> · bold · List item remove</dd><dt>Pattern</dt><dd>WAAPI `animate()` or a CSS class with `transition`; FLIP for the reflow</dd><dt>Enter</dt><dd><b>480 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>24 px slide</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out quint · cubic-bezier(0.22, 1, 0.36, 1)</dd><dt>Total</dt><dd><b>480 ms</b> · within the 1400 ms cap</dd><dt>Skill</dt><dd>&ldquo;480 ms fade + 24px slide + height collapse&rdquo; · references/motion.md §1, bold column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* row-removed - bold, from references/motion.md §1, bold column */
+.row2 {
+  transition-property: opacity, transform;
+  transition-duration: 480ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .row2 { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="controls"><button type="button" data-act="replay">Replay</button><span class="hint">List item remove</span></div></section></div></section><section class="group" data-group="overlays"><header class="group-head"><label class="pick"><input type="checkbox" data-act="choose-group"><span class="tick" aria-hidden="true"></span></label><h2>Overlays</h2><span class="count" data-count="2">0 / 2 chosen</span><span class="group-note">each card shows the skill&#x27;s own numbers for its mode</span></header><div class="cards"><section class="card" data-proposal="dialog-open" data-group="overlays" data-mode="bold" data-chosen="false" data-shape="fade-scale-rise"><div class="card-head"><span class="idx">05</span><span class="card-title">The invoice opens as a dialog</span><span class="tag">modal-dialog</span><label class="pick"><input type="checkbox" data-act="choose"><span class="tick" aria-hidden="true"></span><span class="pick-label">Chosen</span></label><div class="card-modes"><span class="row-label">Mode</span><div class="seg" role="group" aria-label="Mode for this card"><button type="button" data-mode="calm" aria-pressed="false">Calm</button><button type="button" data-mode="medium" aria-pressed="false">Medium</button><button type="button" data-mode="bold" aria-pressed="true">Bold</button></div></div></div><p class="why">One dialog per page, so it can afford the mode&#x27;s full weight; the backdrop fades under it.</p><div class="stage"><div class="slot"><div class="frame" style="--surface:#0F1211;--surface-alt:#161B19;--text:#ECEFEE;--muted:#8A938F;--accent:#B8F26A;--on-accent:#10200A;--border:#262E2A;--unit:8px;--r-card:14px;--r-button:10px;--size-display:40px;--w-display:600;--lh-display:1.1;--tr-display:-0.8px;--size-title:18px;--w-title:600;--lh-title:1.25;--tr-title:-0.2px;--size-body:14px;--w-body:400;--lh-body:1.5;--tr-body:0px;--size-label:11.5px;--w-label:500;--lh-label:1.2;--tr-label:0.4px" dir="ltr"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">Ledger · Invoices</span></div><div class="screen" data-mid="page"><div class="b-nav" data-mid="nav"><span class="brand">Ledger</span><span class="links"><span class="link">Overview</span><span class="link">Invoices</span><span class="link">Clients</span></span><span class="pill">New invoice</span></div><p class="b-heading t-display" data-mid="hero">Invoices, without the chase.</p><p class="b-text t-body" data-mid="sub">Send, track and reconcile in one place. Ledger reads your bank feed, so nothing sits unpaid for weeks without anyone noticing.</p><div class="b-chips" data-mid="filters"><span class="chip t-label">All</span><span class="chip t-label">Draft</span><span class="chip t-label on">Sent</span><span class="chip t-label">Overdue</span></div><div class="b-field" data-mid="field"><span class="t-label lab">Search invoices</span><span class="box t-body">acme</span></div><div class="b-stat" data-mid="stat"><span class="t-label cap">Outstanding</span><span class="t-display">€18,420</span></div><div class="b-row" data-mid="row1"><span class="dot"></span><div class="col"><span class="t-body">Acme Studio</span><span class="t-label sub">INV-0142 · due 16 Dec</span></div><span class="t-body val">€4,200</span></div><div class="b-row" data-mid="row2"><span class="dot"></span><div class="col"><span class="t-body">Northwind Labs</span><span class="t-label sub">INV-0141 · 12 days late</span></div><span class="t-body val">€9,800</span></div><div class="b-row" data-mid="row3"><span class="dot"></span><div class="col"><span class="t-body">Bakery Nine</span><span class="t-label sub">INV-0140 · due 21 Dec</span></div><span class="t-body val">€4,420</span></div><div class="b-card" data-mid="card"><div class="hd"><span class="t-title">Acme Studio</span><span class="spacer"></span><span class="t-label meta">INV-0142</span></div><div class="kv"><span class="t-body k">Issued</span><span class="t-body">2 December</span></div><div class="kv"><span class="t-body k">Due</span><span class="t-body">16 December</span></div></div><div class="b-space b-grow"></div><div class="b-badge" data-mid="toast">Reminder sent to Mira</div><div class="b-button" data-mid="cta">Send reminder</div></div></div></div></div><div class="panel" data-mode="calm"><dl class="nums"><dt>Row</dt><dd><b>modal-dialog</b> · calm · Modal / dialog</dd><dt>Pattern</dt><dd>native `<dialog>` with `@starting-style` + `transition-behavior: allow-discrete`, `::backdrop` fade</dd><dt>Enter</dt><dd><b>420 ms</b></dd><dt>Exit</dt><dd>200 ms</dd><dt>Travel</dt><dd>8 px rise</dd><dt>Scale</dt><dd>0.96 to 1</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out quint · cubic-bezier(0.22, 1, 0.36, 1)</dd><dt>Total</dt><dd><b>420 ms</b> · within the 450 ms cap</dd><dt>Spec</dt><dd>this proposal overrides the skill's value on purpose</dd><dt>Skill</dt><dd>&ldquo;250 ms in / 200 ms out, fade + scale 0.96 + 8px rise&rdquo; · references/motion.md §1, calm column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* dialog-open - calm, from references/motion.md §1, calm column */
+.card {
+  transition-property: opacity, transform;
+  transition-duration: 420ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .card { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="medium"><dl class="nums"><dt>Row</dt><dd><b>modal-dialog</b> · medium · Modal / dialog</dd><dt>Pattern</dt><dd>native `<dialog>` with `@starting-style` + `transition-behavior: allow-discrete`, `::backdrop` fade</dd><dt>Enter</dt><dd><b>420 ms</b></dd><dt>Exit</dt><dd>400 ms</dd><dt>Travel</dt><dd>16 px rise</dd><dt>Scale</dt><dd>0.92 to 1</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out quint · cubic-bezier(0.22, 1, 0.36, 1)</dd><dt>Total</dt><dd><b>420 ms</b> · within the 950 ms cap</dd><dt>Spec</dt><dd>this proposal overrides the skill's value on purpose</dd><dt>Skill</dt><dd>&ldquo;600 ms in / 400 ms out, fade + scale 0.92 + 16px rise; backdrop 320 ms&rdquo; · references/motion.md §1, medium column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* dialog-open - medium, from references/motion.md §1, medium column */
+.card {
+  transition-property: opacity, transform;
+  transition-duration: 420ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .card { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="bold"><dl class="nums"><dt>Row</dt><dd><b>modal-dialog</b> · bold · Modal / dialog</dd><dt>Pattern</dt><dd>native `<dialog>` with `@starting-style` + `transition-behavior: allow-discrete`, `::backdrop` fade</dd><dt>Enter</dt><dd><b>420 ms</b></dd><dt>Exit</dt><dd>500 ms</dd><dt>Travel</dt><dd>26 px rise</dd><dt>Scale</dt><dd>0.85 to 1</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out quint · cubic-bezier(0.22, 1, 0.36, 1)</dd><dt>Total</dt><dd><b>420 ms</b> · within the 1400 ms cap</dd><dt>Spec</dt><dd>this proposal overrides the skill's value on purpose</dd><dt>Skill</dt><dd>&ldquo;950 ms in / 500 ms out, fade + scale 0.85 + 26px rise, ease-out back; content stagger 55 ms&rdquo; · references/motion.md §1, bold column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* dialog-open - bold, from references/motion.md §1, bold column */
+.card {
+  transition-property: opacity, transform;
+  transition-duration: 420ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: 0ms;
+}
+
+/* stagger: 55ms between items, max 6 - the index is already in the markup */
+.card { transition-delay: calc(min(var(--i, 0), 5) * 55ms); }
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .card { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="controls"><button type="button" data-act="replay">Replay</button><span class="hint">Modal / dialog</span></div></section><section class="card" data-proposal="toast-in" data-group="overlays" data-mode="calm" data-chosen="false" data-shape="fade-scale"><div class="card-head"><span class="idx">06</span><span class="card-title">The confirmation slides off the trigger</span><span class="tag">popover-menu-tooltip</span><label class="pick"><input type="checkbox" data-act="choose"><span class="tick" aria-hidden="true"></span><span class="pick-label">Chosen</span></label><div class="card-modes"><span class="row-label">Mode</span><div class="seg" role="group" aria-label="Mode for this card"><button type="button" data-mode="calm" aria-pressed="true">Calm</button><button type="button" data-mode="medium" aria-pressed="false">Medium</button><button type="button" data-mode="bold" aria-pressed="false">Bold</button></div></div></div><p class="why">A toast is small and near, so it moves least. Calm keeps it from competing with the work underneath.</p><div class="stage"><div class="slot"><div class="frame" style="--surface:#0F1211;--surface-alt:#161B19;--text:#ECEFEE;--muted:#8A938F;--accent:#B8F26A;--on-accent:#10200A;--border:#262E2A;--unit:8px;--r-card:14px;--r-button:10px;--size-display:40px;--w-display:600;--lh-display:1.1;--tr-display:-0.8px;--size-title:18px;--w-title:600;--lh-title:1.25;--tr-title:-0.2px;--size-body:14px;--w-body:400;--lh-body:1.5;--tr-body:0px;--size-label:11.5px;--w-label:500;--lh-label:1.2;--tr-label:0.4px" dir="ltr"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">Ledger · Invoices</span></div><div class="screen" data-mid="page"><div class="b-nav" data-mid="nav"><span class="brand">Ledger</span><span class="links"><span class="link">Overview</span><span class="link">Invoices</span><span class="link">Clients</span></span><span class="pill">New invoice</span></div><p class="b-heading t-display" data-mid="hero">Invoices, without the chase.</p><p class="b-text t-body" data-mid="sub">Send, track and reconcile in one place. Ledger reads your bank feed, so nothing sits unpaid for weeks without anyone noticing.</p><div class="b-chips" data-mid="filters"><span class="chip t-label">All</span><span class="chip t-label">Draft</span><span class="chip t-label on">Sent</span><span class="chip t-label">Overdue</span></div><div class="b-field" data-mid="field"><span class="t-label lab">Search invoices</span><span class="box t-body">acme</span></div><div class="b-stat" data-mid="stat"><span class="t-label cap">Outstanding</span><span class="t-display">€18,420</span></div><div class="b-row" data-mid="row1"><span class="dot"></span><div class="col"><span class="t-body">Acme Studio</span><span class="t-label sub">INV-0142 · due 16 Dec</span></div><span class="t-body val">€4,200</span></div><div class="b-row" data-mid="row2"><span class="dot"></span><div class="col"><span class="t-body">Northwind Labs</span><span class="t-label sub">INV-0141 · 12 days late</span></div><span class="t-body val">€9,800</span></div><div class="b-row" data-mid="row3"><span class="dot"></span><div class="col"><span class="t-body">Bakery Nine</span><span class="t-label sub">INV-0140 · due 21 Dec</span></div><span class="t-body val">€4,420</span></div><div class="b-card" data-mid="card"><div class="hd"><span class="t-title">Acme Studio</span><span class="spacer"></span><span class="t-label meta">INV-0142</span></div><div class="kv"><span class="t-body k">Issued</span><span class="t-body">2 December</span></div><div class="kv"><span class="t-body k">Due</span><span class="t-body">16 December</span></div></div><div class="b-space b-grow"></div><div class="b-badge" data-mid="toast">Reminder sent to Mira</div><div class="b-button" data-mid="cta">Send reminder</div></div></div></div></div><div class="panel" data-mode="calm"><dl class="nums"><dt>Row</dt><dd><b>popover-menu-tooltip</b> · calm · Popover / menu / tooltip</dd><dt>Pattern</dt><dd>Popover API or a portal, `transform-origin` at the trigger edge</dd><dt>Enter</dt><dd><b>140 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>140 ms</b> · within the 450 ms cap</dd><dt>Skill</dt><dd>&ldquo;140 ms fade&rdquo; · references/motion.md §1, calm column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* toast-in - calm, from references/motion.md §1, calm column */
+.toast {
+  transition-property: opacity, transform;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .toast { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="medium"><dl class="nums"><dt>Row</dt><dd><b>popover-menu-tooltip</b> · medium · Popover / menu / tooltip</dd><dt>Pattern</dt><dd>Popover API or a portal, `transform-origin` at the trigger edge</dd><dt>Enter</dt><dd><b>200 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Scale</dt><dd>0.96 to 1</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>200 ms</b> · within the 950 ms cap</dd><dt>Skill</dt><dd>&ldquo;200 ms fade + scale 0.96→1 from the anchor&rdquo; · references/motion.md §1, medium column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* toast-in - medium, from references/motion.md §1, medium column */
+.toast {
+  transition-property: opacity, transform;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .toast { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="bold"><dl class="nums"><dt>Row</dt><dd><b>popover-menu-tooltip</b> · bold · Popover / menu / tooltip</dd><dt>Pattern</dt><dd>Popover API or a portal, `transform-origin` at the trigger edge</dd><dt>Enter</dt><dd><b>260 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>4 px</dd><dt>Scale</dt><dd>0.94 to 1</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out back · cubic-bezier(0.34, 1.56, 0.64, 1)</dd><dt>Total</dt><dd><b>260 ms</b> · within the 1400 ms cap</dd><dt>Skill</dt><dd>&ldquo;260 ms fade + scale 0.94→1 + 4px shift, ease-out back on small elements only&rdquo; · references/motion.md §1, bold column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* toast-in - bold, from references/motion.md §1, bold column */
+.toast {
+  transition-property: opacity, transform;
+  transition-duration: 260ms;
+  transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .toast { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="controls"><button type="button" data-act="replay">Replay</button><span class="hint">Popover / menu / tooltip</span></div></section></div></section><section class="group" data-group="feedback"><header class="group-head"><label class="pick"><input type="checkbox" data-act="choose-group"><span class="tick" aria-hidden="true"></span></label><h2>Feedback</h2><span class="count" data-count="2">0 / 2 chosen</span><span class="group-note">each card shows the skill&#x27;s own numbers for its mode</span></header><div class="cards"><section class="card" data-proposal="reminder-sent" data-group="feedback" data-mode="bold" data-chosen="false" data-shape="anim:pop"><div class="card-head"><span class="idx">07</span><span class="card-title">The check lands, once</span><span class="tag">success</span><label class="pick"><input type="checkbox" data-act="choose"><span class="tick" aria-hidden="true"></span><span class="pick-label">Chosen</span></label><div class="card-modes"><span class="row-label">Mode</span><div class="seg" role="group" aria-label="Mode for this card"><button type="button" data-mode="calm" aria-pressed="false">Calm</button><button type="button" data-mode="medium" aria-pressed="false">Medium</button><button type="button" data-mode="bold" aria-pressed="true">Bold</button></div></div></div><p class="why">Sending a reminder is the moment the page exists for, so it gets the one celebration in this flow and nothing else does.</p><div class="stage"><div class="slot"><div class="frame" style="--surface:#0F1211;--surface-alt:#161B19;--text:#ECEFEE;--muted:#8A938F;--accent:#B8F26A;--on-accent:#10200A;--border:#262E2A;--unit:8px;--r-card:14px;--r-button:10px;--size-display:40px;--w-display:600;--lh-display:1.1;--tr-display:-0.8px;--size-title:18px;--w-title:600;--lh-title:1.25;--tr-title:-0.2px;--size-body:14px;--w-body:400;--lh-body:1.5;--tr-body:0px;--size-label:11.5px;--w-label:500;--lh-label:1.2;--tr-label:0.4px" dir="ltr"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">Ledger · Invoices</span></div><div class="screen" data-mid="page"><div class="b-nav" data-mid="nav"><span class="brand">Ledger</span><span class="links"><span class="link">Overview</span><span class="link">Invoices</span><span class="link">Clients</span></span><span class="pill">New invoice</span></div><p class="b-heading t-display" data-mid="hero">Invoices, without the chase.</p><p class="b-text t-body" data-mid="sub">Send, track and reconcile in one place. Ledger reads your bank feed, so nothing sits unpaid for weeks without anyone noticing.</p><div class="b-chips" data-mid="filters"><span class="chip t-label">All</span><span class="chip t-label">Draft</span><span class="chip t-label on">Sent</span><span class="chip t-label">Overdue</span></div><div class="b-field" data-mid="field"><span class="t-label lab">Search invoices</span><span class="box t-body">acme</span></div><div class="b-stat" data-mid="stat"><span class="t-label cap">Outstanding</span><span class="t-display">€18,420</span></div><div class="b-row" data-mid="row1"><span class="dot"></span><div class="col"><span class="t-body">Acme Studio</span><span class="t-label sub">INV-0142 · due 16 Dec</span></div><span class="t-body val">€4,200</span></div><div class="b-row" data-mid="row2"><span class="dot"></span><div class="col"><span class="t-body">Northwind Labs</span><span class="t-label sub">INV-0141 · 12 days late</span></div><span class="t-body val">€9,800</span></div><div class="b-row" data-mid="row3"><span class="dot"></span><div class="col"><span class="t-body">Bakery Nine</span><span class="t-label sub">INV-0140 · due 21 Dec</span></div><span class="t-body val">€4,420</span></div><div class="b-card" data-mid="card"><div class="hd"><span class="t-title">Acme Studio</span><span class="spacer"></span><span class="t-label meta">INV-0142</span></div><div class="kv"><span class="t-body k">Issued</span><span class="t-body">2 December</span></div><div class="kv"><span class="t-body k">Due</span><span class="t-body">16 December</span></div></div><div class="b-space b-grow"></div><div class="b-badge" data-mid="toast">Reminder sent to Mira</div><div class="b-button" data-mid="cta">Send reminder</div></div></div></div></div><div class="panel" data-mode="calm"><dl class="nums"><dt>Row</dt><dd><b>success</b> · calm · Success</dd><dt>Pattern</dt><dd>`@keyframes` on the check, `aria-live` announces the state</dd><dt>Enter</dt><dd><b>150 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>150 ms</b> · within the 450 ms cap</dd><dt>Skill</dt><dd>&ldquo;Colour change + 150 ms check fade&rdquo; · references/motion.md §1, calm column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* reminder-sent - calm, from references/motion.md §1, calm column */
+.cta {
+  animation-name: mp-pop;
+  animation-duration: 150ms;
+  animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  animation-fill-mode: both;
+  animation-delay: 0ms;
+}
+
+@keyframes mp-pop { 0%{transform:scale(1)}55%{transform:scale(1.08)}100%{transform:scale(1)} }</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="medium"><dl class="nums"><dt>Row</dt><dd><b>success</b> · medium · Success</dd><dt>Pattern</dt><dd>`@keyframes` on the check, `aria-live` announces the state</dd><dt>Enter</dt><dd><b>220 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Scale</dt><dd>0.9 to 1</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>220 ms</b> · within the 950 ms cap</dd><dt>Skill</dt><dd>&ldquo;220 ms check scale 0.9→1 with 1.05 overshoot, hold 2 s&rdquo; · references/motion.md §1, medium column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* reminder-sent - medium, from references/motion.md §1, medium column */
+.cta {
+  animation-name: mp-pop;
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  animation-fill-mode: both;
+  animation-delay: 0ms;
+}
+
+@keyframes mp-pop { 0%{transform:scale(1)}55%{transform:scale(1.08)}100%{transform:scale(1)} }</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="bold"><dl class="nums"><dt>Row</dt><dd><b>success</b> · bold · Success</dd><dt>Pattern</dt><dd>`@keyframes` on the check, `aria-live` announces the state</dd><dt>Enter</dt><dd><b>320 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out quint · cubic-bezier(0.22, 1, 0.36, 1)</dd><dt>Total</dt><dd><b>320 ms</b> · within the 1400 ms cap</dd><dt>Skill</dt><dd>&ldquo;320 ms pop 1.0→1.08→1.0, one-shot confetti ≤ 800 ms&rdquo; · references/motion.md §1, bold column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* reminder-sent - bold, from references/motion.md §1, bold column */
+.cta {
+  animation-name: mp-pop;
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+  animation-delay: 0ms;
+}
+
+@keyframes mp-pop { 0%{transform:scale(1)}55%{transform:scale(1.08)}100%{transform:scale(1)} }</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="controls"><button type="button" data-act="replay">Replay</button><span class="hint">Success</span></div></section><section class="card" data-proposal="search-miss" data-group="feedback" data-mode="medium" data-chosen="false" data-shape="anim:shake"><div class="card-head"><span class="idx">08</span><span class="card-title">The search box refuses the value</span><span class="tag">error</span><label class="pick"><input type="checkbox" data-act="choose"><span class="tick" aria-hidden="true"></span><span class="pick-label">Chosen</span></label><div class="card-modes"><span class="row-label">Mode</span><div class="seg" role="group" aria-label="Mode for this card"><button type="button" data-mode="calm" aria-pressed="false">Calm</button><button type="button" data-mode="medium" aria-pressed="true">Medium</button><button type="button" data-mode="bold" aria-pressed="false">Bold</button></div></div></div><p class="why">A shake on translate, three beats, then the message. It never moves the layout under the pointer.</p><div class="stage"><div class="slot"><div class="frame" style="--surface:#0F1211;--surface-alt:#161B19;--text:#ECEFEE;--muted:#8A938F;--accent:#B8F26A;--on-accent:#10200A;--border:#262E2A;--unit:8px;--r-card:14px;--r-button:10px;--size-display:40px;--w-display:600;--lh-display:1.1;--tr-display:-0.8px;--size-title:18px;--w-title:600;--lh-title:1.25;--tr-title:-0.2px;--size-body:14px;--w-body:400;--lh-body:1.5;--tr-body:0px;--size-label:11.5px;--w-label:500;--lh-label:1.2;--tr-label:0.4px" dir="ltr"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">Ledger · Invoices</span></div><div class="screen" data-mid="page"><div class="b-nav" data-mid="nav"><span class="brand">Ledger</span><span class="links"><span class="link">Overview</span><span class="link">Invoices</span><span class="link">Clients</span></span><span class="pill">New invoice</span></div><p class="b-heading t-display" data-mid="hero">Invoices, without the chase.</p><p class="b-text t-body" data-mid="sub">Send, track and reconcile in one place. Ledger reads your bank feed, so nothing sits unpaid for weeks without anyone noticing.</p><div class="b-chips" data-mid="filters"><span class="chip t-label">All</span><span class="chip t-label">Draft</span><span class="chip t-label on">Sent</span><span class="chip t-label">Overdue</span></div><div class="b-field" data-mid="field"><span class="t-label lab">Search invoices</span><span class="box t-body">acme</span></div><div class="b-stat" data-mid="stat"><span class="t-label cap">Outstanding</span><span class="t-display">€18,420</span></div><div class="b-row" data-mid="row1"><span class="dot"></span><div class="col"><span class="t-body">Acme Studio</span><span class="t-label sub">INV-0142 · due 16 Dec</span></div><span class="t-body val">€4,200</span></div><div class="b-row" data-mid="row2"><span class="dot"></span><div class="col"><span class="t-body">Northwind Labs</span><span class="t-label sub">INV-0141 · 12 days late</span></div><span class="t-body val">€9,800</span></div><div class="b-row" data-mid="row3"><span class="dot"></span><div class="col"><span class="t-body">Bakery Nine</span><span class="t-label sub">INV-0140 · due 21 Dec</span></div><span class="t-body val">€4,420</span></div><div class="b-card" data-mid="card"><div class="hd"><span class="t-title">Acme Studio</span><span class="spacer"></span><span class="t-label meta">INV-0142</span></div><div class="kv"><span class="t-body k">Issued</span><span class="t-body">2 December</span></div><div class="kv"><span class="t-body k">Due</span><span class="t-body">16 December</span></div></div><div class="b-space b-grow"></div><div class="b-badge" data-mid="toast">Reminder sent to Mira</div><div class="b-button" data-mid="cta">Send reminder</div></div></div></div></div><div class="panel" data-mode="calm"><dl class="nums"><dt>Row</dt><dd><b>error</b> · calm · Error</dd><dt>Pattern</dt><dd>`@keyframes` shake on `translate`</dd><dt>Enter</dt><dd><b>150 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>150 ms</b> · within the 450 ms cap</dd><dt>Skill</dt><dd>&ldquo;150 ms colour flash only&rdquo; · references/motion.md §1, calm column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* search-miss - calm, from references/motion.md §1, calm column */
+.field {
+  animation-name: mp-shake;
+  animation-duration: 150ms;
+  animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  animation-fill-mode: both;
+  animation-delay: 0ms;
+}
+
+@keyframes mp-shake { 0%,100%{transform:translate3d(0,0,0)}33%{transform:translate3d(-4px,0,0)}66%{transform:translate3d(4px,0,0)} }</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="medium"><dl class="nums"><dt>Row</dt><dd><b>error</b> · medium · Error</dd><dt>Pattern</dt><dd>`@keyframes` shake on `translate`</dd><dt>Enter</dt><dd><b>180 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>4 px</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-in-out · cubic-bezier(0.65, 0, 0.35, 1)</dd><dt>Total</dt><dd><b>180 ms</b> · within the 950 ms cap</dd><dt>Skill</dt><dd>&ldquo;180 ms, 3 × 4px shake, ease-in-out&rdquo; · references/motion.md §1, medium column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* search-miss - medium, from references/motion.md §1, medium column */
+.field {
+  animation-name: mp-shake;
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+  animation-fill-mode: both;
+  animation-delay: 0ms;
+}
+
+@keyframes mp-shake { 0%,100%{transform:translate3d(0,0,0)}33%{transform:translate3d(-4px,0,0)}66%{transform:translate3d(4px,0,0)} }</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="bold"><dl class="nums"><dt>Row</dt><dd><b>error</b> · bold · Error</dd><dt>Pattern</dt><dd>`@keyframes` shake on `translate`</dd><dt>Enter</dt><dd><b>260 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>8 px</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out quint · cubic-bezier(0.22, 1, 0.36, 1)</dd><dt>Total</dt><dd><b>260 ms</b> · within the 1400 ms cap</dd><dt>Skill</dt><dd>&ldquo;260 ms, 3 × 8px shake, banner slides 12px&rdquo; · references/motion.md §1, bold column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* search-miss - bold, from references/motion.md §1, bold column */
+.field {
+  animation-name: mp-shake;
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+  animation-delay: 0ms;
+}
+
+@keyframes mp-shake { 0%,100%{transform:translate3d(0,0,0)}33%{transform:translate3d(-8px,0,0)}66%{transform:translate3d(8px,0,0)} }</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="controls"><button type="button" data-act="replay">Replay</button><span class="hint">Error</span></div></section></div></section><section class="group" data-group="data"><header class="group-head"><label class="pick"><input type="checkbox" data-act="choose-group"><span class="tick" aria-hidden="true"></span></label><h2>Data</h2><span class="count" data-count="1">0 / 1 chosen</span><span class="group-note">each card shows the skill&#x27;s own numbers for its mode</span></header><div class="cards"><section class="card" data-proposal="total-changed" data-group="data" data-mode="medium" data-chosen="false" data-shape="crossfade"><div class="card-head"><span class="idx">09</span><span class="card-title">The outstanding total counts over</span><span class="tag">number-or-value-change</span><label class="pick"><input type="checkbox" data-act="choose"><span class="tick" aria-hidden="true"></span><span class="pick-label">Chosen</span></label><div class="card-modes"><span class="row-label">Mode</span><div class="seg" role="group" aria-label="Mode for this card"><button type="button" data-mode="calm" aria-pressed="false">Calm</button><button type="button" data-mode="medium" aria-pressed="true">Medium</button><button type="button" data-mode="bold" aria-pressed="false">Bold</button></div></div></div><p class="why">A value that arrives from the server cross-fades in the direction of the change, so the eye reads the sign.</p><div class="stage"><div class="slot"><div class="frame" style="--surface:#0F1211;--surface-alt:#161B19;--text:#ECEFEE;--muted:#8A938F;--accent:#B8F26A;--on-accent:#10200A;--border:#262E2A;--unit:8px;--r-card:14px;--r-button:10px;--size-display:40px;--w-display:600;--lh-display:1.1;--tr-display:-0.8px;--size-title:18px;--w-title:600;--lh-title:1.25;--tr-title:-0.2px;--size-body:14px;--w-body:400;--lh-body:1.5;--tr-body:0px;--size-label:11.5px;--w-label:500;--lh-label:1.2;--tr-label:0.4px" dir="ltr"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">Ledger · Invoices</span></div><div class="screen" data-mid="page"><div class="b-nav" data-mid="nav"><span class="brand">Ledger</span><span class="links"><span class="link">Overview</span><span class="link">Invoices</span><span class="link">Clients</span></span><span class="pill">New invoice</span></div><p class="b-heading t-display" data-mid="hero">Invoices, without the chase.</p><p class="b-text t-body" data-mid="sub">Send, track and reconcile in one place. Ledger reads your bank feed, so nothing sits unpaid for weeks without anyone noticing.</p><div class="b-chips" data-mid="filters"><span class="chip t-label">All</span><span class="chip t-label">Draft</span><span class="chip t-label on">Sent</span><span class="chip t-label">Overdue</span></div><div class="b-field" data-mid="field"><span class="t-label lab">Search invoices</span><span class="box t-body">acme</span></div><div class="b-stat" data-mid="stat"><span class="t-label cap">Outstanding</span><span class="t-display">€18,420</span></div><div class="b-row" data-mid="row1"><span class="dot"></span><div class="col"><span class="t-body">Acme Studio</span><span class="t-label sub">INV-0142 · due 16 Dec</span></div><span class="t-body val">€4,200</span></div><div class="b-row" data-mid="row2"><span class="dot"></span><div class="col"><span class="t-body">Northwind Labs</span><span class="t-label sub">INV-0141 · 12 days late</span></div><span class="t-body val">€9,800</span></div><div class="b-row" data-mid="row3"><span class="dot"></span><div class="col"><span class="t-body">Bakery Nine</span><span class="t-label sub">INV-0140 · due 21 Dec</span></div><span class="t-body val">€4,420</span></div><div class="b-card" data-mid="card"><div class="hd"><span class="t-title">Acme Studio</span><span class="spacer"></span><span class="t-label meta">INV-0142</span></div><div class="kv"><span class="t-body k">Issued</span><span class="t-body">2 December</span></div><div class="kv"><span class="t-body k">Due</span><span class="t-body">16 December</span></div></div><div class="b-space b-grow"></div><div class="b-badge" data-mid="toast">Reminder sent to Mira</div><div class="b-button" data-mid="cta">Send reminder</div></div></div></div></div><div class="panel" data-mode="calm"><dl class="nums"><dt>Row</dt><dd><b>number-or-value-change</b> · calm · Number or value change</dd><dt>Pattern</dt><dd>Keyed span cross-fade, or a rAF tween</dd><dt>Enter</dt><dd><b>120 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>120 ms</b> · within the 450 ms cap</dd><dt>Skill</dt><dd>&ldquo;120 ms cross-fade&rdquo; · references/motion.md §1, calm column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* total-changed - calm, from references/motion.md §1, calm column */
+.stat {
+  transition-property: opacity;
+  transition-duration: 120ms;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .stat { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="medium"><dl class="nums"><dt>Row</dt><dd><b>number-or-value-change</b> · medium · Number or value change</dd><dt>Pattern</dt><dd>Keyed span cross-fade, or a rAF tween</dd><dt>Enter</dt><dd><b>180 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>12 px</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>180 ms</b> · within the 950 ms cap</dd><dt>Skill</dt><dd>&ldquo;180 ms fade + 12px slide&rdquo; · references/motion.md §1, medium column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* total-changed - medium, from references/motion.md §1, medium column */
+.stat {
+  transition-property: opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .stat { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="bold"><dl class="nums"><dt>Row</dt><dd><b>number-or-value-change</b> · bold · Number or value change</dd><dt>Pattern</dt><dd>Keyed span cross-fade, or a rAF tween</dd><dt>Enter</dt><dd><b>240 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>12 px</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out quint · cubic-bezier(0.22, 1, 0.36, 1)</dd><dt>Total</dt><dd><b>240 ms</b> · within the 1400 ms cap</dd><dt>Skill</dt><dd>&ldquo;240 ms fade + 12px slide, direction follows the sign&rdquo; · references/motion.md §1, bold column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* total-changed - bold, from references/motion.md §1, bold column */
+.stat {
+  transition-property: opacity;
+  transition-duration: 240ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .stat { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="controls"><button type="button" data-act="replay">Replay</button><span class="hint">Number or value change</span></div></section></div></section><section class="group" data-group="scroll"><header class="group-head"><label class="pick"><input type="checkbox" data-act="choose-group"><span class="tick" aria-hidden="true"></span></label><h2>Scroll</h2><span class="count" data-count="2">0 / 2 chosen</span><span class="group-note">each card shows the skill&#x27;s own numbers for its mode</span></header><div class="cards"><section class="card" data-proposal="section-reveal" data-group="scroll" data-mode="medium" data-chosen="false" data-shape="fade-rise"><div class="card-head"><span class="idx">10</span><span class="card-title">The detail card arrives as you scroll</span><span class="tag">scroll-reveal</span><label class="pick"><input type="checkbox" data-act="choose"><span class="tick" aria-hidden="true"></span><span class="pick-label">Chosen</span></label><div class="card-modes"><span class="row-label">Mode</span><div class="seg" role="group" aria-label="Mode for this card"><button type="button" data-mode="calm" aria-pressed="false">Calm</button><button type="button" data-mode="medium" aria-pressed="true">Medium</button><button type="button" data-mode="bold" aria-pressed="false">Bold</button></div></div></div><p class="why">One reveal per section, once. Content below the fold appears without animation.</p><div class="stage"><div class="slot"><div class="frame" style="--surface:#0F1211;--surface-alt:#161B19;--text:#ECEFEE;--muted:#8A938F;--accent:#B8F26A;--on-accent:#10200A;--border:#262E2A;--unit:8px;--r-card:14px;--r-button:10px;--size-display:40px;--w-display:600;--lh-display:1.1;--tr-display:-0.8px;--size-title:18px;--w-title:600;--lh-title:1.25;--tr-title:-0.2px;--size-body:14px;--w-body:400;--lh-body:1.5;--tr-body:0px;--size-label:11.5px;--w-label:500;--lh-label:1.2;--tr-label:0.4px" dir="ltr"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">Ledger · Invoices</span></div><div class="screen" data-mid="page"><div class="b-nav" data-mid="nav"><span class="brand">Ledger</span><span class="links"><span class="link">Overview</span><span class="link">Invoices</span><span class="link">Clients</span></span><span class="pill">New invoice</span></div><p class="b-heading t-display" data-mid="hero">Invoices, without the chase.</p><p class="b-text t-body" data-mid="sub">Send, track and reconcile in one place. Ledger reads your bank feed, so nothing sits unpaid for weeks without anyone noticing.</p><div class="b-chips" data-mid="filters"><span class="chip t-label">All</span><span class="chip t-label">Draft</span><span class="chip t-label on">Sent</span><span class="chip t-label">Overdue</span></div><div class="b-field" data-mid="field"><span class="t-label lab">Search invoices</span><span class="box t-body">acme</span></div><div class="b-stat" data-mid="stat"><span class="t-label cap">Outstanding</span><span class="t-display">€18,420</span></div><div class="b-row" data-mid="row1"><span class="dot"></span><div class="col"><span class="t-body">Acme Studio</span><span class="t-label sub">INV-0142 · due 16 Dec</span></div><span class="t-body val">€4,200</span></div><div class="b-row" data-mid="row2"><span class="dot"></span><div class="col"><span class="t-body">Northwind Labs</span><span class="t-label sub">INV-0141 · 12 days late</span></div><span class="t-body val">€9,800</span></div><div class="b-row" data-mid="row3"><span class="dot"></span><div class="col"><span class="t-body">Bakery Nine</span><span class="t-label sub">INV-0140 · due 21 Dec</span></div><span class="t-body val">€4,420</span></div><div class="b-card" data-mid="card"><div class="hd"><span class="t-title">Acme Studio</span><span class="spacer"></span><span class="t-label meta">INV-0142</span></div><div class="kv"><span class="t-body k">Issued</span><span class="t-body">2 December</span></div><div class="kv"><span class="t-body k">Due</span><span class="t-body">16 December</span></div></div><div class="b-space b-grow"></div><div class="b-badge" data-mid="toast">Reminder sent to Mira</div><div class="b-button" data-mid="cta">Send reminder</div></div></div></div></div><div class="panel" data-mode="calm"><dl class="nums"><dt>Row</dt><dd><b>scroll-reveal</b> · calm · Scroll reveal</dd><dt>Pattern</dt><dd>IntersectionObserver adds a class; CSS does the transition</dd><dt>Enter</dt><dd>not timed in calm mode</dd><dt>Skill</dt><dd>&ldquo;Off: no reveal, content is just there&rdquo;</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* section-reveal - calm, from references/motion.md §1, calm column */
+/* nothing to write: the skill times no motion for this row in calm mode */</pre></details><p class="note">references/motion.md times no motion for this row in calm mode: “Off: no reveal, content is just there”. The card shows that wording instead of a number the build would not use.</p><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="medium"><dl class="nums"><dt>Row</dt><dd><b>scroll-reveal</b> · medium · Scroll reveal</dd><dt>Pattern</dt><dd>IntersectionObserver adds a class; CSS does the transition</dd><dt>Enter</dt><dd><b>220 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>12 px rise</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>220 ms</b> · within the 950 ms cap</dd><dt>Skill</dt><dd>&ldquo;220 ms fade + 12px rise, once, max 5 per view&rdquo; · references/motion.md §1, medium column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* section-reveal - medium, from references/motion.md §1, medium column */
+.card {
+  transition-property: opacity, transform;
+  transition-duration: 220ms;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .card { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="bold"><dl class="nums"><dt>Row</dt><dd><b>scroll-reveal</b> · bold · Scroll reveal</dd><dt>Pattern</dt><dd>IntersectionObserver adds a class; CSS does the transition</dd><dt>Enter</dt><dd><b>320 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>20 px rise</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out quint · cubic-bezier(0.22, 1, 0.36, 1)</dd><dt>Total</dt><dd><b>320 ms</b> · within the 1400 ms cap</dd><dt>Skill</dt><dd>&ldquo;320 ms fade + 20px rise, 35 ms stagger&rdquo; · references/motion.md §1, bold column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* section-reveal - bold, from references/motion.md §1, bold column */
+.card {
+  transition-property: opacity, transform;
+  transition-duration: 320ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: 0ms;
+}
+
+/* stagger: 35ms between items, max 6 - the index is already in the markup */
+.card { transition-delay: calc(min(var(--i, 0), 5) * 35ms); }
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .card { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="controls"><button type="button" data-act="replay">Replay</button><span class="hint">Scroll reveal</span></div></section><section class="card" data-proposal="header-state" data-group="scroll" data-mode="calm" data-chosen="false" data-shape="fade"><div class="card-head"><span class="idx">11</span><span class="card-title">The header changes state, not position</span><span class="tag">scroll-linked-header</span><label class="pick"><input type="checkbox" data-act="choose"><span class="tick" aria-hidden="true"></span><span class="pick-label">Chosen</span></label><div class="card-modes"><span class="row-label">Mode</span><div class="seg" role="group" aria-label="Mode for this card"><button type="button" data-mode="calm" aria-pressed="true">Calm</button><button type="button" data-mode="medium" aria-pressed="false">Medium</button><button type="button" data-mode="bold" aria-pressed="false">Bold</button></div></div></div><p class="why">Calm is the mode where the header simply sticks: the skill times no motion for this row here, and the card says so rather than inventing one.</p><div class="stage"><div class="slot"><div class="frame" style="--surface:#0F1211;--surface-alt:#161B19;--text:#ECEFEE;--muted:#8A938F;--accent:#B8F26A;--on-accent:#10200A;--border:#262E2A;--unit:8px;--r-card:14px;--r-button:10px;--size-display:40px;--w-display:600;--lh-display:1.1;--tr-display:-0.8px;--size-title:18px;--w-title:600;--lh-title:1.25;--tr-title:-0.2px;--size-body:14px;--w-body:400;--lh-body:1.5;--tr-body:0px;--size-label:11.5px;--w-label:500;--lh-label:1.2;--tr-label:0.4px" dir="ltr"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">Ledger · Invoices</span></div><div class="screen" data-mid="page"><div class="b-nav" data-mid="nav"><span class="brand">Ledger</span><span class="links"><span class="link">Overview</span><span class="link">Invoices</span><span class="link">Clients</span></span><span class="pill">New invoice</span></div><p class="b-heading t-display" data-mid="hero">Invoices, without the chase.</p><p class="b-text t-body" data-mid="sub">Send, track and reconcile in one place. Ledger reads your bank feed, so nothing sits unpaid for weeks without anyone noticing.</p><div class="b-chips" data-mid="filters"><span class="chip t-label">All</span><span class="chip t-label">Draft</span><span class="chip t-label on">Sent</span><span class="chip t-label">Overdue</span></div><div class="b-field" data-mid="field"><span class="t-label lab">Search invoices</span><span class="box t-body">acme</span></div><div class="b-stat" data-mid="stat"><span class="t-label cap">Outstanding</span><span class="t-display">€18,420</span></div><div class="b-row" data-mid="row1"><span class="dot"></span><div class="col"><span class="t-body">Acme Studio</span><span class="t-label sub">INV-0142 · due 16 Dec</span></div><span class="t-body val">€4,200</span></div><div class="b-row" data-mid="row2"><span class="dot"></span><div class="col"><span class="t-body">Northwind Labs</span><span class="t-label sub">INV-0141 · 12 days late</span></div><span class="t-body val">€9,800</span></div><div class="b-row" data-mid="row3"><span class="dot"></span><div class="col"><span class="t-body">Bakery Nine</span><span class="t-label sub">INV-0140 · due 21 Dec</span></div><span class="t-body val">€4,420</span></div><div class="b-card" data-mid="card"><div class="hd"><span class="t-title">Acme Studio</span><span class="spacer"></span><span class="t-label meta">INV-0142</span></div><div class="kv"><span class="t-body k">Issued</span><span class="t-body">2 December</span></div><div class="kv"><span class="t-body k">Due</span><span class="t-body">16 December</span></div></div><div class="b-space b-grow"></div><div class="b-badge" data-mid="toast">Reminder sent to Mira</div><div class="b-button" data-mid="cta">Send reminder</div></div></div></div></div><div class="panel" data-mode="calm"><dl class="nums"><dt>Row</dt><dd><b>scroll-linked-header</b> · calm · Scroll-linked (header)</dd><dt>Pattern</dt><dd>`animation-timeline: scroll()` behind a feature check, or an IntersectionObserver sentinel</dd><dt>Enter</dt><dd>not timed in calm mode</dd><dt>Skill</dt><dd>&ldquo;Header sticks, no parallax&rdquo;</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* header-state - calm, from references/motion.md §1, calm column */
+/* nothing to write: the skill times no motion for this row in calm mode */</pre></details><p class="note">references/motion.md times no motion for this row in calm mode: “Header sticks, no parallax”. The card shows that wording instead of a number the build would not use.</p><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="medium"><dl class="nums"><dt>Row</dt><dd><b>scroll-linked-header</b> · medium · Scroll-linked (header)</dd><dt>Pattern</dt><dd>`animation-timeline: scroll()` behind a feature check, or an IntersectionObserver sentinel</dd><dt>Enter</dt><dd><b>200 ms</b></dd><dt>Exit</dt><dd>not stated for this row</dd><dt>Travel</dt><dd>60 px</dd><dt>Stagger</dt><dd>none, one element</dd><dt>Easing</dt><dd>ease-out cubic · cubic-bezier(0.33, 1, 0.68, 1)</dd><dt>Total</dt><dd><b>200 ms</b> · within the 950 ms cap</dd><dt>Skill</dt><dd>&ldquo;200 ms lag, title fades out over 60px of scroll&rdquo; · references/motion.md §1, medium column</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* header-state - medium, from references/motion.md §1, medium column */
+.nav {
+  transition-property: opacity;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  transition-delay: 0ms;
+}
+
+/* reduced motion: the same change in 1ms, no travel, no stagger */
+@media (prefers-reduced-motion: reduce) {
+  .nav { transition-duration: 1ms; transition-delay: 0ms; }
+}</pre></details><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="panel" data-mode="bold"><dl class="nums"><dt>Row</dt><dd><b>scroll-linked-header</b> · bold · Scroll-linked (header)</dd><dt>Pattern</dt><dd>`animation-timeline: scroll()` behind a feature check, or an IntersectionObserver sentinel</dd><dt>Enter</dt><dd>not timed in bold mode</dd><dt>Skill</dt><dd>&ldquo;Parallax factor 0.3, title fades + 4px rise&rdquo;</dd></dl><details class="code"><summary>CSS, exactly these values</summary><pre>/* header-state - bold, from references/motion.md §1, bold column */
+/* nothing to write: the skill times no motion for this row in bold mode */</pre></details><p class="note">references/motion.md times no motion for this row in bold mode: “Parallax factor 0.3, title fades + 4px rise”. The card shows that wording instead of a number the build would not use.</p><p class="note">Reduced motion: the same change in 1 ms, no travel and no stagger - the skill&#x27;s own gate.</p></div><div class="controls"><button type="button" data-act="replay">Replay</button><span class="hint">Scroll-linked (header)</span></div></section></div></section>
+</main>
+
+<section class="summary" id="summary">
+  <div class="summary-inner">
+    <div class="summary-head">
+      <h2>The chosen proposals</h2>
+      <span class="chosen-count" id="summary-count"><b>0</b> / 11 chosen</span>
+      <button type="button" id="copy">Copy</button>
+      <button type="button" id="select">Select the text</button>
+    </div>
+    <pre id="summary-text">web-motion-design - chosen proposals
+Page: Ledger · Invoices - See what is outstanding and chase it
+Default mode: medium | Theme: dark | 0 of 11 chosen
+
+Left out: 11 of 11
+</pre>
+    <p class="hintline" id="copy-note">Plain text you can paste back. Copy falls back to selecting
+      the text when the browser blocks the clipboard.</p>
+  </div>
+</section>
+
+<footer class="page">
+  Every number on a card is read from the skill's own files: the mode's enter, exit, travel,
+  stagger and cap from <code>SKILL.md</code>, the row's own values from
+  <code>references/motion.md</code>, and the curves from its easing table. Each frame is drawn with
+  this project's colours, type and radii. The page asks for nothing: no font, no image, no script
+  from anywhere, so it opens offline. It never reads your system's reduced-motion setting; that
+  switch is a preview-only toggle, and the skill's own gate is in the CSS each card prints.
+</footer>
+
+<script type="application/json" id="spec">{"page":{"name":"Ledger \u00b7 Invoices","job":"See what is outstanding and chase it","mode":"medium","theme":"dark"},"groups":[{"id":"navigation","name":"Navigation","proposals":["route-rise","tabs-swap"]},{"id":"lists","name":"Lists","proposals":["rows-stagger","row-removed"]},{"id":"overlays","name":"Overlays","proposals":["dialog-open","toast-in"]},{"id":"feedback","name":"Feedback","proposals":["reminder-sent","search-miss"]},{"id":"data","name":"Data","proposals":["total-changed"]},{"id":"scroll","name":"Scroll","proposals":["section-reveal","header-state"]}],"proposals":[{"id":"route-rise","name":"The new route rises into place","group":"navigation","row":"route-page-change","mode":"bold","targets":["hero","sub"],"reduced":1,"modes":{"calm":{"duration":250,"stagger":0,"staggerMax":1,"hold":900,"shape":"fade-rise","props":"opacity, transform","from":{"opacity":0.0,"y":8.0},"to":{"opacity":1.0,"y":0.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":8.0,"overshoot":null,"drawable":true,"exit":200},"medium":{"duration":600,"stagger":0,"staggerMax":5,"hold":900,"shape":"fade-rise","props":"opacity, transform","from":{"opacity":0.0,"y":16.0},"to":{"opacity":1.0,"y":0.0},"easing":"cubic-bezier(0.32, 0, 0.67, 0)","distance":16.0,"overshoot":null,"drawable":true,"exit":400},"bold":{"duration":950,"stagger":0,"staggerMax":6,"hold":900,"shape":"fade-scale-rise","props":"opacity, transform","from":{"opacity":0.0,"scale":0.85,"y":26.0},"to":{"opacity":1.0,"scale":1.0,"y":0.0},"easing":"cubic-bezier(0.22, 1, 0.36, 1)","distance":26.0,"overshoot":null,"drawable":true,"exit":500}}},{"id":"tabs-swap","name":"The list slides in the direction you moved","group":"navigation","row":"tab-segmented-content","mode":"medium","targets":["card"],"reduced":1,"modes":{"calm":{"duration":140,"stagger":0,"staggerMax":1,"hold":900,"shape":"fade-slide","props":"opacity, transform","from":{"opacity":0.0,"x":16.0},"to":{"opacity":1.0,"x":0.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":null,"overshoot":null,"drawable":true,"exit":null},"medium":{"duration":220,"stagger":0,"staggerMax":5,"hold":900,"shape":"fade-slide","props":"opacity, transform","from":{"opacity":0.0,"x":8.0},"to":{"opacity":1.0,"x":0.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":8.0,"overshoot":null,"drawable":true,"exit":null},"bold":{"duration":320,"stagger":35,"staggerMax":6,"hold":900,"shape":"fade-slide","props":"opacity, transform","from":{"opacity":0.0,"x":16.0},"to":{"opacity":1.0,"x":0.0},"easing":"cubic-bezier(0.22, 1, 0.36, 1)","distance":16.0,"overshoot":null,"drawable":true,"exit":null}}},{"id":"rows-stagger","name":"Three invoices arrive in order","group":"lists","row":"list-item-enter","mode":"medium","targets":["row1","row2","row3"],"reduced":1,"modes":{"calm":{"duration":220,"stagger":0,"staggerMax":1,"hold":900,"shape":"fade-rise","props":"opacity, transform","from":{"opacity":0.0,"y":8.0},"to":{"opacity":1.0,"y":0.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":8.0,"overshoot":null,"drawable":true,"exit":null},"medium":{"duration":450,"stagger":35,"staggerMax":5,"hold":900,"shape":"fade-rise","props":"opacity, transform","from":{"opacity":0.0,"y":16.0},"to":{"opacity":1.0,"y":0.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":16.0,"overshoot":null,"drawable":true,"exit":null},"bold":{"duration":700,"stagger":55,"staggerMax":6,"hold":900,"shape":"fade-rise","props":"opacity, transform","from":{"opacity":0.0,"y":26.0},"to":{"opacity":1.0,"y":0.0},"easing":"cubic-bezier(0.22, 1, 0.36, 1)","distance":26.0,"overshoot":null,"drawable":true,"exit":null}}},{"id":"row-removed","name":"A settled invoice leaves without a jump","group":"lists","row":"list-item-remove","mode":"medium","targets":["row2"],"reduced":1,"modes":{"calm":{"duration":200,"stagger":0,"staggerMax":1,"hold":900,"shape":"fade-slide","props":"opacity, transform","from":{"opacity":0.0,"x":16.0},"to":{"opacity":1.0,"x":0.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":null,"overshoot":null,"drawable":true,"exit":null},"medium":{"duration":350,"stagger":0,"staggerMax":5,"hold":900,"shape":"fade-slide","props":"opacity, transform","from":{"opacity":0.0,"x":12.0},"to":{"opacity":1.0,"x":0.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":12.0,"overshoot":null,"drawable":true,"exit":null},"bold":{"duration":480,"stagger":0,"staggerMax":6,"hold":900,"shape":"fade-slide","props":"opacity, transform","from":{"opacity":0.0,"x":24.0},"to":{"opacity":1.0,"x":0.0},"easing":"cubic-bezier(0.22, 1, 0.36, 1)","distance":24.0,"overshoot":null,"drawable":true,"exit":null}}},{"id":"dialog-open","name":"The invoice opens as a dialog","group":"overlays","row":"modal-dialog","mode":"bold","targets":["card"],"reduced":1,"modes":{"calm":{"duration":420,"stagger":0,"staggerMax":1,"hold":900,"shape":"fade-scale-rise","props":"opacity, transform","from":{"opacity":0.0,"scale":0.96,"y":8.0},"to":{"opacity":1.0,"scale":1.0,"y":0.0},"easing":"cubic-bezier(0.22, 1, 0.36, 1)","distance":8.0,"overshoot":null,"drawable":true,"exit":200},"medium":{"duration":420,"stagger":0,"staggerMax":5,"hold":900,"shape":"fade-scale-rise","props":"opacity, transform","from":{"opacity":0.0,"scale":0.92,"y":16.0},"to":{"opacity":1.0,"scale":1.0,"y":0.0},"easing":"cubic-bezier(0.22, 1, 0.36, 1)","distance":16.0,"overshoot":null,"drawable":true,"exit":400},"bold":{"duration":420,"stagger":55,"staggerMax":6,"hold":900,"shape":"fade-scale-rise","props":"opacity, transform","from":{"opacity":0.0,"scale":0.85,"y":26.0},"to":{"opacity":1.0,"scale":1.0,"y":0.0},"easing":"cubic-bezier(0.22, 1, 0.36, 1)","distance":26.0,"overshoot":null,"drawable":true,"exit":500}}},{"id":"toast-in","name":"The confirmation slides off the trigger","group":"overlays","row":"popover-menu-tooltip","mode":"calm","targets":["toast"],"reduced":1,"modes":{"calm":{"duration":140,"stagger":0,"staggerMax":1,"hold":900,"shape":"fade-scale","props":"opacity, transform","from":{"opacity":0.0,"scale":0.96},"to":{"opacity":1.0,"scale":1.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":null,"overshoot":null,"drawable":true,"exit":null},"medium":{"duration":200,"stagger":0,"staggerMax":5,"hold":900,"shape":"fade-scale","props":"opacity, transform","from":{"opacity":0.0,"scale":0.96},"to":{"opacity":1.0,"scale":1.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":null,"overshoot":null,"drawable":true,"exit":null},"bold":{"duration":260,"stagger":0,"staggerMax":6,"hold":900,"shape":"fade-scale","props":"opacity, transform","from":{"opacity":0.0,"scale":0.94},"to":{"opacity":1.0,"scale":1.0},"easing":"cubic-bezier(0.34, 1.56, 0.64, 1)","distance":4.0,"overshoot":null,"drawable":true,"exit":null}}},{"id":"reminder-sent","name":"The check lands, once","group":"feedback","row":"success","mode":"bold","targets":["cta"],"reduced":1,"modes":{"calm":{"duration":150,"stagger":0,"staggerMax":1,"hold":900,"shape":"anim:pop","props":"transform","from":{"opacity":0.0},"to":{"opacity":1.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":null,"overshoot":null,"drawable":true,"exit":null},"medium":{"duration":220,"stagger":0,"staggerMax":5,"hold":900,"shape":"anim:pop","props":"transform","from":{"opacity":0.0},"to":{"opacity":1.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":null,"overshoot":1.05,"drawable":true,"exit":null},"bold":{"duration":320,"stagger":0,"staggerMax":6,"hold":900,"shape":"anim:pop","props":"transform","from":{"opacity":0.0},"to":{"opacity":1.0},"easing":"cubic-bezier(0.22, 1, 0.36, 1)","distance":null,"overshoot":1.08,"drawable":true,"exit":null}}},{"id":"search-miss","name":"The search box refuses the value","group":"feedback","row":"error","mode":"medium","targets":["field"],"reduced":1,"modes":{"calm":{"duration":150,"stagger":0,"staggerMax":1,"hold":900,"shape":"anim:shake","props":"transform","from":{"opacity":0.0},"to":{"opacity":1.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":null,"overshoot":null,"drawable":true,"exit":null},"medium":{"duration":180,"stagger":0,"staggerMax":5,"hold":900,"shape":"anim:shake","props":"transform","from":{"opacity":0.0},"to":{"opacity":1.0},"easing":"cubic-bezier(0.65, 0, 0.35, 1)","distance":4.0,"overshoot":null,"drawable":true,"exit":null},"bold":{"duration":260,"stagger":0,"staggerMax":6,"hold":900,"shape":"anim:shake","props":"transform","from":{"opacity":0.0},"to":{"opacity":1.0},"easing":"cubic-bezier(0.22, 1, 0.36, 1)","distance":8.0,"overshoot":null,"drawable":true,"exit":null}}},{"id":"total-changed","name":"The outstanding total counts over","group":"data","row":"number-or-value-change","mode":"medium","targets":["stat"],"reduced":1,"modes":{"calm":{"duration":120,"stagger":0,"staggerMax":1,"hold":900,"shape":"crossfade","props":"opacity","from":{"opacity":0.0},"to":{"opacity":1.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":null,"overshoot":null,"drawable":true,"exit":null},"medium":{"duration":180,"stagger":0,"staggerMax":5,"hold":900,"shape":"crossfade","props":"opacity","from":{"opacity":0.0},"to":{"opacity":1.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":12.0,"overshoot":null,"drawable":true,"exit":null},"bold":{"duration":240,"stagger":0,"staggerMax":6,"hold":900,"shape":"crossfade","props":"opacity","from":{"opacity":0.0},"to":{"opacity":1.0},"easing":"cubic-bezier(0.22, 1, 0.36, 1)","distance":12.0,"overshoot":null,"drawable":true,"exit":null}}},{"id":"section-reveal","name":"The detail card arrives as you scroll","group":"scroll","row":"scroll-reveal","mode":"medium","targets":["card"],"reduced":1,"modes":{"calm":{"duration":null,"stagger":0,"staggerMax":1,"hold":900,"shape":"fade-rise","props":"opacity, transform","from":{"opacity":0.0,"y":16.0},"to":{"opacity":1.0,"y":0.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":null,"overshoot":null,"drawable":false,"exit":null},"medium":{"duration":220,"stagger":0,"staggerMax":5,"hold":900,"shape":"fade-rise","props":"opacity, transform","from":{"opacity":0.0,"y":12.0},"to":{"opacity":1.0,"y":0.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":12.0,"overshoot":null,"drawable":true,"exit":null},"bold":{"duration":320,"stagger":35,"staggerMax":6,"hold":900,"shape":"fade-rise","props":"opacity, transform","from":{"opacity":0.0,"y":20.0},"to":{"opacity":1.0,"y":0.0},"easing":"cubic-bezier(0.22, 1, 0.36, 1)","distance":20.0,"overshoot":null,"drawable":true,"exit":null}}},{"id":"header-state","name":"The header changes state, not position","group":"scroll","row":"scroll-linked-header","mode":"calm","targets":["nav"],"reduced":1,"modes":{"calm":{"duration":null,"stagger":0,"staggerMax":1,"hold":900,"shape":"fade","props":"opacity","from":{"opacity":0.0},"to":{"opacity":1.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":null,"overshoot":null,"drawable":false,"exit":null},"medium":{"duration":200,"stagger":0,"staggerMax":5,"hold":900,"shape":"fade","props":"opacity","from":{"opacity":0.0},"to":{"opacity":1.0},"easing":"cubic-bezier(0.33, 1, 0.68, 1)","distance":60.0,"overshoot":null,"drawable":true,"exit":null},"bold":{"duration":null,"stagger":0,"staggerMax":6,"hold":900,"shape":"fade","props":"opacity","from":{"opacity":0.0},"to":{"opacity":1.0},"easing":"cubic-bezier(0.22, 1, 0.36, 1)","distance":4.0,"overshoot":null,"drawable":false,"exit":null}}}]}</script>
+<script>
+/* The preview's own script. One offline file, no dependencies.
+
+   The page always starts with full motion: it never reads
+   prefers-reduced-motion, because the whole point of the preview is to see the
+   motion. The Reduced motion switch is a manual, preview-only toggle that shows
+   what a reduced-motion visitor gets, using the skill's own 1 ms gate.
+
+   Mode and speed drive the motion through CSS custom properties read by
+   longhand transition and animation properties, so a change re-resolves and the
+   motion follows the numbers. */
+(function () {
+  "use strict";
+
+  var spec = JSON.parse(document.getElementById("spec").textContent);
+  var root = getComputedStyle(document.documentElement);
+  var VP_W = parseFloat(root.getPropertyValue("--vp-w")) || 1120;
+  var VP_H = parseFloat(root.getPropertyValue("--vp-h")) || 720;
+
+  /* -- selection text: begin -- */
+  function pad2(number) {
+    return (number < 10 ? "0" : "") + number;
+  }
+  function cap(word) {
+    return word.charAt(0).toUpperCase() + word.slice(1);
+  }
+  function selectionText(state) {
+    var props = state.proposals, total = props.length, chosen = state.chosen || {};
+    var count = 0, i, k;
+    for (i = 0; i < props.length; i++) { if (chosen[props[i].id]) { count++; } }
+    var page = state.page;
+    var out = ["web-motion-design - chosen proposals",
+      "Page: " + page.name + (page.job ? " - " + page.job : ""),
+      "Default mode: " + page.mode + " | Theme: " + state.theme + " | " +
+        count + " of " + total + " chosen", ""];
+    var groups = (state.groups && state.groups.length) ? state.groups
+      : [{ id: "all", name: "Proposals", proposals: props.map(function (p) { return p.id; }) }];
+    for (var g = 0; g < groups.length; g++) {
+      var group = groups[g], picked = [];
+      for (i = 0; i < props.length; i++) {
+        var prop = props[i];
+        if (!chosen[prop.id]) { continue; }
+        if (group.proposals.indexOf(prop.id) === -1) { continue; }
+        picked.push({ prop: prop, index: i + 1 });
+      }
+      if (!picked.length) { continue; }
+      out.push(group.name);
+      for (k = 0; k < picked.length; k++) {
+        var item = picked[k], p = item.prop;
+        var mode = (state.modes && state.modes[p.id]) || p.mode;
+        var m = p.modes[mode] || {};
+        var timing = m.drawable ? cap(mode) + ", " + (m.duration || 0) + " ms"
+          : cap(mode) + ", not timed";
+        out.push("- " + pad2(item.index) + " " + p.name + " [" + (p.row || p.id) + "] - " + timing);
+      }
+      out.push("");
+    }
+    if (count < total) { out.push("Left out: " + (total - count) + " of " + total); }
+    else if (total) { out.push("All " + total + " chosen"); }
+    return out.join("\n").replace(/\s+$/, "") + "\n";
+  }
+  /* -- selection text: end -- */
+
+  var state = {
+    chosen: {}, modes: {}, theme: spec.page.theme || "dark", rate: 1, reduce: false
+  };
+  var byId = {};
+  spec.proposals.forEach(function (prop, index) { byId[prop.id] = { prop: prop, index: index }; });
+
+  function num(value, fallback) {
+    return (value === undefined || value === null) ? fallback : value;
+  }
+
+  function motionOf(card) {
+    var entry = byId[card.getAttribute("data-proposal")];
+    var mode = state.modes[entry.prop.id] || entry.prop.mode;
+    return entry.prop.modes[mode] || {};
+  }
+
+  function targetsOf(card) {
+    var entry = byId[card.getAttribute("data-proposal")];
+    var found = [];
+    entry.prop.targets.forEach(function (id) {
+      var el = card.querySelector('[data-mid="' + id + '"]');
+      if (el) { found.push(el); }
+    });
+    return found;
+  }
+
+  function applyVars(card) {
+    var m = motionOf(card), style = card.style;
+    var scale = 1 / state.rate;
+    var duration = state.reduce ? 1 : num(m.duration, 0);
+    var exit = state.reduce ? 1 : num(m.exit, duration);
+    style.setProperty("--dur-enter", duration + "ms");
+    style.setProperty("--dur-exit", exit + "ms");
+    style.setProperty("--stagger", state.reduce ? "0ms" : num(m.stagger, 0) + "ms");
+    style.setProperty("--ease-curve", m.easing || "ease-out");
+    style.setProperty("--speed", scale);
+    var from = m.from || {}, to = m.to || {};
+    style.setProperty("--from-opacity", num(from.opacity, 1));
+    style.setProperty("--from-x", num(from.x, 0) + "px");
+    style.setProperty("--from-y", num(from.y, 0) + "px");
+    style.setProperty("--from-scale", num(from.scale, 1));
+    style.setProperty("--to-opacity", num(to.opacity, 1));
+    style.setProperty("--to-x", num(to.x, 0) + "px");
+    style.setProperty("--to-y", num(to.y, 0) + "px");
+    style.setProperty("--to-scale", num(to.scale, 1));
+    style.setProperty("--dist", num(m.distance, 4) + "px");
+    style.setProperty("--pop", num(m.overshoot, 1.08));
+  }
+
+  function clearTimers(card) {
+    (card._timers || []).forEach(function (id) { clearTimeout(id); });
+    card._timers = [];
+  }
+
+  function settle(card) {
+    var stage = card.querySelector(".stage");
+    stage.classList.add("snap");
+    targetsOf(card).forEach(function (el) {
+      el.classList.remove("from");
+      el.classList.add("to");
+    });
+    void stage.offsetWidth;
+    stage.classList.remove("snap");
+  }
+
+  function play(card) {
+    clearTimers(card);
+    var m = motionOf(card);
+    var stage = card.querySelector(".stage");
+    var targets = targetsOf(card);
+    var scale = 1 / state.rate;
+    if (!m.drawable || !m.duration) {
+      stage.classList.remove("exiting");
+      targets.forEach(function (el) { el.classList.remove("from", "to"); });
+      return;
+    }
+    var spread = Math.min(Math.max(0, targets.length - 1),
+      Math.max(1, num(m.staggerMax, 1)) - 1) * num(m.stagger, 0);
+    var enter = (m.duration + spread) * scale;
+    var hold = num(m.hold, 900) * scale;
+    var exit = num(m.exit, 0) * scale;
+
+    stage.classList.remove("exiting");
+    stage.classList.add("snap");
+    targets.forEach(function (el, index) {
+      el.classList.remove("to", "from");
+      el.style.setProperty("--i", index);
+      el.classList.add("from");
+    });
+    void stage.offsetWidth;
+    stage.classList.remove("snap");
+    requestAnimationFrame(function () {
+      targets.forEach(function (el) {
+        el.classList.remove("from");
+        el.classList.add("to");
+      });
+    });
+
+    card._timers.push(setTimeout(function () {
+      if (exit) {
+        stage.classList.add("exiting");
+        targets.forEach(function (el) {
+          el.classList.remove("to");
+          el.classList.add("from");
+        });
+        card._timers.push(setTimeout(function () { play(card); }, exit + hold));
+      } else {
+        card._timers.push(setTimeout(function () { play(card); }, hold));
+      }
+    }, enter + hold));
+  }
+
+  function setCardMode(card, mode) {
+    var entry = byId[card.getAttribute("data-proposal")];
+    state.modes[entry.prop.id] = mode;
+    card.setAttribute("data-mode", mode);
+    card.querySelectorAll(".card-modes [data-mode]").forEach(function (button) {
+      button.setAttribute("aria-pressed",
+        button.getAttribute("data-mode") === mode ? "true" : "false");
+    });
+    applyVars(card);
+    play(card);
+  }
+
+  function updateCounts() {
+    var total = 0;
+    spec.proposals.forEach(function (prop) { if (state.chosen[prop.id]) { total++; } });
+    document.querySelectorAll("#chosen-count b, #summary-count b").forEach(function (node) {
+      node.textContent = String(total);
+    });
+    spec.groups.forEach(function (group) {
+      var section = document.querySelector('.group[data-group="' + group.id + '"]');
+      if (!section) { return; }
+      var picked = group.proposals.filter(function (id) { return state.chosen[id]; }).length;
+      var count = section.querySelector(".count");
+      if (count) { count.textContent = picked + " / " + group.proposals.length + " chosen"; }
+      var box = section.querySelector(".group-head input");
+      if (box) {
+        box.checked = picked === group.proposals.length && picked > 0;
+        box.indeterminate = picked > 0 && picked < group.proposals.length;
+      }
+    });
+  }
+
+  function renderSummary() {
+    var payload = {
+      page: spec.page, groups: spec.groups, proposals: spec.proposals,
+      chosen: state.chosen, modes: state.modes, theme: state.theme
+    };
+    document.getElementById("summary-text").textContent = selectionText(payload);
+  }
+
+  function fitAll() {
+    document.querySelectorAll(".slot").forEach(function (slot) {
+      var stage = slot.parentNode;
+      var styles = getComputedStyle(stage);
+      var available = stage.clientWidth - parseFloat(styles.paddingLeft) -
+        parseFloat(styles.paddingRight);
+      var scale = available / VP_W;
+      slot.style.setProperty("--s", scale);
+      slot.style.width = (VP_W * scale) + "px";
+      slot.style.height = (VP_H * scale) + "px";
+    });
+  }
+
+  function selectSummary() {
+    var node = document.getElementById("summary-text");
+    var range = document.createRange();
+    range.selectNodeContents(node);
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    node.focus();
+  }
+
+  function copySummary() {
+    var text = document.getElementById("summary-text").textContent;
+    var note = document.getElementById("copy-note");
+    var blocked = function () {
+      selectSummary();
+      note.textContent = "The browser blocked the clipboard, so the text is selected: press " +
+        "Ctrl or Cmd and C to copy it.";
+    };
+    var copied = function () {
+      note.textContent = "Copied. Paste it back with your answers and the build goes from there.";
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(copied, blocked);
+      return;
+    }
+    selectSummary();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (error) { ok = false; }
+    if (ok) { copied(); } else { blocked(); }
+  }
+
+  var cards = Array.prototype.slice.call(document.querySelectorAll(".card"));
+  cards.forEach(function (card) {
+    var entry = byId[card.getAttribute("data-proposal")];
+    card._timers = [];
+    card.querySelector("[data-act='choose']").addEventListener("change", function (event) {
+      state.chosen[entry.prop.id] = event.target.checked;
+      card.setAttribute("data-chosen", event.target.checked ? "true" : "false");
+      updateCounts();
+      renderSummary();
+    });
+    card.querySelectorAll(".card-modes [data-mode]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        setCardMode(card, button.getAttribute("data-mode"));
+        renderSummary();
+      });
+    });
+    card.querySelector("[data-act='replay']").addEventListener("click", function () { play(card); });
+    setCardMode(card, entry.prop.mode);
+  });
+
+  document.querySelectorAll(".group").forEach(function (section) {
+    var box = section.querySelector(".group-head input");
+    box.addEventListener("change", function () {
+      var on = box.checked;
+      section.querySelectorAll(".card").forEach(function (card) {
+        var input = card.querySelector("[data-act='choose']");
+        input.checked = on;
+        input.dispatchEvent(new Event("change"));
+      });
+    });
+  });
+
+  document.querySelectorAll("[data-all-mode]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var mode = button.getAttribute("data-all-mode");
+      document.querySelectorAll("[data-all-mode]").forEach(function (other) {
+        other.setAttribute("aria-pressed",
+          other.getAttribute("data-all-mode") === mode ? "true" : "false");
+      });
+      cards.forEach(function (card) { setCardMode(card, mode); });
+      renderSummary();
+    });
+  });
+
+  document.querySelectorAll("[data-speed]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      state.rate = parseFloat(button.getAttribute("data-speed"));
+      document.querySelectorAll("[data-speed]").forEach(function (other) {
+        other.setAttribute("aria-pressed", other === button ? "true" : "false");
+      });
+      cards.forEach(function (card) { applyVars(card); play(card); });
+    });
+  });
+
+  document.querySelectorAll("[data-theme-opt]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      state.theme = button.getAttribute("data-theme-opt");
+      document.documentElement.setAttribute("data-theme", state.theme);
+      document.querySelectorAll("[data-theme-opt]").forEach(function (other) {
+        other.setAttribute("aria-pressed", other === button ? "true" : "false");
+      });
+      renderSummary();
+    });
+  });
+
+  document.getElementById("reduce").addEventListener("change", function (event) {
+    state.reduce = event.target.checked;
+    document.body.classList.toggle("reduce", state.reduce);
+    cards.forEach(function (card) { applyVars(card); play(card); });
+  });
+
+  document.getElementById("replay-all").addEventListener("click", function () {
+    cards.forEach(function (card) { play(card); });
+  });
+  document.getElementById("copy").addEventListener("click", copySummary);
+  document.getElementById("select").addEventListener("click", selectSummary);
+
+  window.addEventListener("resize", fitAll);
+  fitAll();
+  updateCounts();
+  renderSummary();
+})();
+
+</script>
+</body>
+</html>
