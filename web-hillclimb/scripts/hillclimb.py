@@ -34,6 +34,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -318,6 +319,9 @@ def cmd_plan(args):
             cfg["wait_selector"] = args.wait_selector
         if getattr(args, "locale", None):
             cfg["locale"] = args.locale
+        for key in ("src", "settle_ms", "scroll"):
+            if getattr(args, key, None) not in (None, ""):
+                cfg[key] = getattr(args, key)
         dump(cfg_path, cfg)
         print(f"run already planned: {root}")
     else:
@@ -336,6 +340,9 @@ def cmd_plan(args):
             "settled": [],
             "created": now(),
             "reviewer": "external vision pass, fresh chat, one per round",
+            "src": getattr(args, "src", None),
+            "settle_ms": getattr(args, "settle_ms", None) or 900,
+            "scroll": getattr(args, "scroll", None) or 0,
         }
         dump(cfg_path, cfg)
     os.makedirs(os.path.join(root, "shots"), exist_ok=True)
@@ -550,7 +557,8 @@ def cmd_discover(args):
     if len(shown) < len(items):
         print(f"\n  ... showing first {len(shown)} of {len(items)} elements (full list in {out_path}; pass --limit 0 to print all)")
     print("\nTo register a state (e.g. a Modal, Drawer, Dropdown, or Tab):")
-    print(f"  {nxt('state', root, 'add \"<state-name>\" --pick 1 --reset escape')}")
+    add_hint = nxt('state', root, 'add "<state-name>" --pick 1 --reset escape')
+    print(f"  {add_hint}")
 
 
 def cmd_state(args):
@@ -668,6 +676,8 @@ def cmd_state(args):
 _PLAYWRIGHT_CAPTURE = r"""const { chromium } = await import('playwright');
 const fs = await import('node:fs/promises');
 const cfg = JSON.parse(process.argv[1]);
+const errors = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function locateTrigger(page, st) {
   if (st.sel_type === 'testid') {
@@ -689,8 +699,81 @@ async function locateTrigger(page, st) {
   return null;
 }
 
+// What the page shows and how it is built, for the second-frame comparison. No model calls: DOM only.
+async function domState(page) {
+  return await page.evaluate(() => {
+    const shown = (el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return false;
+      const st = getComputedStyle(el);
+      return st.visibility !== 'hidden' && st.display !== 'none' && Number(st.opacity || 1) > 0.05;
+    };
+    const all = document.body ? Array.from(document.body.querySelectorAll('*')) : [];
+    const els = all.filter(shown);
+    const sig = els.slice(0, 400).map((el) => {
+      const r = el.getBoundingClientRect();
+      const role = el.getAttribute('role') || el.tagName.toLowerCase();
+      return role + '|' + Math.round(r.x) + ',' + Math.round(r.y) + ',' + Math.round(r.width) + 'x' + Math.round(r.height);
+    });
+    const labels = [];
+    const push = (t) => {
+      const v = (t || '').replace(/\s+/g, ' ').trim();
+      if (v && v.length <= 80 && labels.indexOf(v) < 0) labels.push(v);
+    };
+    for (const el of els) {
+      push(el.getAttribute('aria-label'));
+      if (el.tagName === 'IMG') push(el.getAttribute('alt'));
+      if (['INPUT', 'TEXTAREA', 'SELECT'].indexOf(el.tagName) >= 0) push(el.getAttribute('placeholder'));
+      for (const node of el.childNodes) {
+        if (node.nodeType === 3) push(node.textContent);
+      }
+    }
+    return { sig: sig, labels: labels.slice(0, 400) };
+  });
+}
+
+// Pause the page, take the frame, let it run again. The page is frozen only around the shot: every click,
+// scroll and state change before it happens while the app is running normally.
+async function shot(page, cdp, opts) {
+  if (!cdp) return await page.screenshot(opts);
+  try {
+    await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
+    const buf = await Promise.race([page.screenshot(opts), sleep(cfg.pauseTimeoutMs || 4000).then(() => null)]);
+    await cdp.send('Page.setWebLifecycleState', { state: 'active' });
+    if (buf) return buf;
+  } catch (e) {
+    try { await cdp.send('Page.setWebLifecycleState', { state: 'active' }); } catch (e2) {}
+  }
+  try {
+    await cdp.send('Debugger.enable');
+    await cdp.send('Debugger.pause');
+    const buf = await Promise.race([page.screenshot(opts), sleep(2500).then(() => null)]);
+    await cdp.send('Debugger.resume');
+    if (buf) return buf;
+  } catch (e) {
+    try { await cdp.send('Debugger.resume'); } catch (e2) {}
+  }
+  return await page.screenshot(opts);
+}
+
+const samePath = (page) => {
+  try { return new URL(page.url()).pathname === new URL(cfg.url).pathname; } catch (e) { return true; }
+};
+
+// In pause mode the page keeps running between shots, so a timer can still walk it away mid-run.
+// A shot of the destination page is worse than no shot: skip it and say so.
+async function guardedShot(page, cdp, opts, label) {
+  if (cdp && !samePath(page)) {
+    console.error('WARNING: the page navigated away before ' + label + ' (' + page.url() + '); that shot is skipped');
+    return false;
+  }
+  await shot(page, cdp, opts);
+  return true;
+}
+
 const browser = await chromium.launch({ headless: true });
 const captured = [];
+const probes = [];
 try {
   for (const theme of cfg.themes) {
     for (const vp of cfg.viewports) {
@@ -701,22 +784,62 @@ try {
         reducedMotion: 'reduce',
         locale: cfg.locale || undefined,
       });
+      // The hold flag the generated guard reads. Set before any page script runs, so a splash cannot win.
+      await context.addInitScript(() => { window.__hillclimbHold = true; });
       const page = await context.newPage();
       page.setDefaultTimeout(30000);
+      page.on('pageerror', (e) => errors.push(theme + '/' + vp.name + ': ' + String(e && e.message ? e.message : e)));
+      const cdp = cfg.pauseMode ? await context.newCDPSession(page) : null;
+      const fullPage = Boolean(cfg.fullPage) && !cdp;
       await page.goto(cfg.url, { waitUntil: 'domcontentloaded', timeout: 60000 });
       if (cfg.waitSelector) await page.locator(cfg.waitSelector).first().waitFor({ state: 'visible', timeout: 30000 });
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
       await page.waitForTimeout(cfg.settleMs || 900);
 
-      const dir = `${cfg.outDir}/${theme}`;
+      const dir = cfg.outDir + '/' + theme;
       await fs.mkdir(dir, { recursive: true });
-      const basePath = `${dir}/${vp.name}.png`;
-      await page.screenshot({ path: basePath, fullPage: cfg.fullPage, animations: 'disabled' });
-      captured.push({ file: `${theme}/${vp.name}.png`, theme, viewport: vp.name, state: 'default', width: vp.width, height: vp.height });
-      console.log(`captured ${basePath} (${vp.width}x${vp.height}, ${theme})`);
+      const basePath = dir + '/' + vp.name + '.png';
+      if (cdp && !samePath(page)) {
+        console.error('WARNING: ' + theme + '/' + vp.name + ': the page left ' + cfg.url + ' before the baseline');
+      }
+      await shot(page, cdp, { path: basePath, fullPage: fullPage, animations: 'disabled' });
+      captured.push({ file: theme + '/' + vp.name + '.png', theme: theme, viewport: vp.name, state: 'default', width: vp.width, height: vp.height, paused: Boolean(cdp) });
+      console.log('captured ' + basePath + ' (' + vp.width + 'x' + vp.height + ', ' + theme + ')');
 
+      const baseDom = await domState(page);
+      if (cfg.probeMs) {
+        await page.waitForTimeout(cfg.probeMs);
+        await fs.mkdir(cfg.probeDir, { recursive: true });
+        const probePath = cfg.probeDir + '/' + theme + '__' + vp.name + '.png';
+        await shot(page, cdp, { path: probePath, fullPage: false, animations: 'disabled' });
+        probes.push({ file: theme + '/' + vp.name + '.png', probe: probePath, baseDom: baseDom, laterDom: await domState(page) });
+      }
+
+      for (let step = 1; step <= (cfg.scrollSteps || 0); step += 1) {
+        const before = await page.evaluate(() => window.scrollY);
+        await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.9)));
+        await page.waitForTimeout(cfg.settleMs || 900);
+        const after = await page.evaluate(() => window.scrollY);
+        if (after === before) {
+          console.log('scroll ' + step + ': reached the end of the page, stopping early');
+          break;
+        }
+        const slicePath = dir + '/' + vp.name + '-scroll-' + step + '.png';
+        if (!await guardedShot(page, cdp, { path: slicePath, fullPage: false, animations: 'disabled' },
+                               'scroll ' + step)) break;
+        captured.push({ file: theme + '/' + vp.name + '-scroll-' + step + '.png', theme: theme, viewport: vp.name, state: 'scroll-' + step, width: vp.width, height: vp.height, paused: Boolean(cdp) });
+        console.log('captured ' + slicePath + ' (scroll ' + step + ')');
+      }
+      if (cfg.scrollSteps) await page.evaluate(() => window.scrollTo(0, 0));
+
+      if (cdp && (cfg.states || []).length) {
+        // a fresh load gives the interactive states their own timer window
+        await page.goto(cfg.url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+        if (cfg.waitSelector) await page.locator(cfg.waitSelector).first().waitFor({ state: 'visible', timeout: 30000 });
+        await page.waitForTimeout(cfg.settleMs || 900);
+      }
       for (const st of (cfg.states || [])) {
-        if (st.viewports && st.viewports.length && !st.viewports.includes(vp.name)) continue;
+        if (st.viewports && st.viewports.length && st.viewports.indexOf(vp.name) < 0) continue;
         const loc = await locateTrigger(page, st);
         if (loc) {
           await loc.scrollIntoViewIfNeeded().catch(() => {});
@@ -724,14 +847,15 @@ try {
         } else if (st.rel && st.rel.length === 2) {
           await page.mouse.click(Math.round(st.rel[0] * vp.width), Math.round(st.rel[1] * vp.height));
         } else {
-          console.error(`WARNING: ${theme}/${vp.name} state '${st.name}': trigger '${st.target}' not found, skipping`);
+          console.error('WARNING: ' + theme + '/' + vp.name + " state '" + st.name + "': trigger '" + st.target + "' not found, skipping");
           continue;
         }
         await page.waitForTimeout(st.wait_ms || 500);
-        const stPath = `${dir}/${vp.name}-state-${st.name}.png`;
-        await page.screenshot({ path: stPath, fullPage: false, animations: 'disabled' });
-        captured.push({ file: `${theme}/${vp.name}-state-${st.name}.png`, theme, viewport: vp.name, state: `state-${st.name}`, width: vp.width, height: vp.height });
-        console.log(`captured ${stPath} (state '${st.name}')`);
+        const stPath = dir + '/' + vp.name + '-state-' + st.name + '.png';
+        if (!await guardedShot(page, cdp, { path: stPath, fullPage: false, animations: 'disabled' },
+                               'state ' + st.name)) continue;
+        captured.push({ file: theme + '/' + vp.name + '-state-' + st.name + '.png', theme: theme, viewport: vp.name, state: 'state-' + st.name, width: vp.width, height: vp.height, paused: Boolean(cdp) });
+        console.log('captured ' + stPath + " (state '" + st.name + "')");
 
         const reset = st.reset || 'escape';
         if (reset === 'escape') {
@@ -754,9 +878,77 @@ try {
       await context.close();
     }
   }
-  console.log('__MANIFEST__' + JSON.stringify(captured));
+  console.log('__MANIFEST__' + JSON.stringify({ captured: captured, probes: probes, errors: errors, paused: cfg.pauseMode ? true : false, full_page: Boolean(cfg.fullPage) && !cfg.pauseMode }));
 } finally { await browser.close(); }
 """
+
+
+def _default_src():
+    """Where the timed-navigation detection looks when the user did not name a folder."""
+    for candidate in ("src", "app", "pages", "components", "lib"):
+        if os.path.isdir(candidate):
+            return candidate
+    return "."
+
+
+def _capture_options(root, label, url, themes, viewports, states, wait_selector, full_page, locale,
+                     settle_ms=900, probe=False, pause=False, scroll_steps=0):
+    """Everything the Playwright script needs, plus where the second frames go."""
+    out_dir = os.path.abspath(os.path.join(root, "shots", label))
+    os.makedirs(out_dir, exist_ok=True)
+    return {
+        "url": url, "outDir": out_dir, "themes": themes, "viewports": viewports,
+        "states": states, "waitSelector": wait_selector,
+        "fullPage": bool(full_page), "locale": locale,
+        "settleMs": int(settle_ms),
+        "probeMs": int(round(TRANSIENT_SECOND_FRAME_DELAY * 1000)) if probe else 0,
+        "probeDir": os.path.abspath(os.path.join(root, ".transient_probe", label)),
+        "pauseMode": bool(pause),
+        "scrollSteps": int(scroll_steps or 0),
+    }
+
+
+def _run_playwright_capture(options):
+    """Run the embedded Playwright script. Returns the manifest it printed: captures, second frames, page errors."""
+    if not shutil.which("node"):
+        die("Node.js is required for Playwright capture. Install Node.js 18+ and retry.")
+    try:
+        proc = subprocess.run(["node", "--input-type=module", "-e", _PLAYWRIGHT_CAPTURE, json.dumps(options)],
+                              text=True, capture_output=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        die("Playwright capture timed out after 300 seconds; check the dev server and page load.")
+    payload = {"captured": [], "probes": [], "errors": [], "paused": False}
+    for line in proc.stdout.splitlines():
+        if line.startswith("__MANIFEST__"):
+            try:
+                payload = json.loads(line[len("__MANIFEST__"):])
+            except ValueError:
+                pass
+        else:
+            print(line)
+    if proc.returncode:
+        details = (proc.stderr or proc.stdout).strip()
+        if "Cannot find package 'playwright'" in details or "ERR_MODULE_NOT_FOUND" in details:
+            die("Playwright package not found from this project. Run `npm install -D playwright && npx playwright install chromium`.")
+        die("Playwright capture failed:\n" + details)
+    if proc.stderr.strip():
+        print(proc.stderr.strip(), file=sys.stderr)
+    return payload
+
+
+def _probe_for(payload, out_dir):
+    """The first second-frame pair whose verdict is a different page, ready for the gate. None when the page holds."""
+    for entry in payload.get("probes") or []:
+        probe = {
+            "base": os.path.join(out_dir, entry.get("file") or ""),
+            "probe": entry.get("probe") or "",
+            "base_dom": entry.get("baseDom") or {},
+            "later_dom": entry.get("laterDom") or {},
+        }
+        verdict, _info = _runtime_transient_check(probe)
+        if verdict == "different-screen":
+            return probe
+    return None
 
 
 def cmd_shots(args):
@@ -773,36 +965,70 @@ def cmd_shots(args):
     vp_names = parse_viewports(getattr(args, "viewports", None), cfg)
     viewports = [{"name": name, "width": PROFILES[name][0], "height": PROFILES[name][1]} for name in vp_names]
     states = cfg.get("states") or []
-    out_dir = os.path.abspath(os.path.join(root, "shots", label))
-    os.makedirs(out_dir, exist_ok=True)
     wait_selector = getattr(args, "wait_selector", None) or cfg.get("wait_selector")
-    options = {
-        "url": url, "outDir": out_dir, "themes": themes, "viewports": viewports,
-        "states": states, "waitSelector": wait_selector,
-        "fullPage": bool(getattr(args, "full_page", False) or cfg.get("full_page", False)),
-        "locale": getattr(args, "locale", None) or cfg.get("locale"),
-        "settleMs": 900,
-    }
+    locale = getattr(args, "locale", None) or cfg.get("locale")
+    full_page = bool(getattr(args, "full_page", False) or cfg.get("full_page", False))
+    src = getattr(args, "src", None) or cfg.get("src") or _default_src()
+    settle_ms = getattr(args, "settle_ms", None) or cfg.get("settle_ms") or 900
+    scroll_steps = getattr(args, "scroll", None)
+    if scroll_steps is None:
+        scroll_steps = cfg.get("scroll") or 0
+    allow_transient = bool(getattr(args, "allow_transient", False))
+    auto_hold = not getattr(args, "no_auto_hold", False)
+    confirm = not getattr(args, "no_hold_check", False)
+    out_dir = os.path.abspath(os.path.join(root, "shots", label))
+    session = _AutoHoldSession(root)
+    pause_mode = False
+    payload = {"captured": [], "probes": [], "errors": []}
+
+    def options_for(pause=False, probe=False):
+        return _capture_options(root, label, url, themes, viewports, states, wait_selector, full_page,
+                                locale, settle_ms=settle_ms, probe=probe, pause=pause,
+                                scroll_steps=int(scroll_steps or 0))
+
+    def recapture():
+        """Reload the page and confirm the baseline again: (ok, (verdict, info)) or (False, why)."""
+        again = _run_playwright_capture(options_for(pause=pause_mode, probe=True))
+        if again.get("errors"):
+            return False, "; ".join((again.get("errors") or [])[:2])
+        probe = _probe_for(again, out_dir) or _first_probe(again, out_dir)
+        if probe is None:
+            return False, "the re-capture wrote no second frame"
+        verdict, info = _runtime_transient_check(probe)
+        return True, (verdict, info)
+
     try:
-        proc = subprocess.run(["node", "--input-type=module", "-e", _PLAYWRIGHT_CAPTURE, json.dumps(options)],
-                              text=True, capture_output=True, timeout=240)
-    except subprocess.TimeoutExpired:
-        die("Playwright capture timed out after 240 seconds; check the dev server and page load.")
-    if proc.returncode:
-        details = (proc.stderr or proc.stdout).strip()
-        if "Cannot find package 'playwright'" in details or "ERR_MODULE_NOT_FOUND" in details:
-            die("Playwright package not found from this project. Run `npm install -D playwright && npx playwright install chromium`.")
-        die("Playwright capture failed:\n" + details)
+        attempt = 0
+        while True:
+            attempt += 1
+            payload = _run_playwright_capture(options_for(pause=pause_mode, probe=confirm))
+            if not confirm:
+                break
+            probe = _probe_for(payload, out_dir)
+            if probe is None:
+                break
+            shot_path = probe["base"]
+            gate = _transient_gate(root, cfg, src, probe, allow_transient=allow_transient,
+                                   shot_path=shot_path, auto_hold=auto_hold, session=session,
+                                   recapture=recapture)
+            status = gate.get("status")
+            if status == "paused":
+                if pause_mode:
+                    break
+                # the frozen capture is the answer: no second frame to confirm, it would only race the timer
+                pause_mode = True
+                confirm = False
+                print("every shot from here is taken with the page frozen, then released")
+                if attempt >= 3:
+                    break
+                continue
+            if status == "held":
+                print("re-captured on the held page")
+            break
+    finally:
+        session.revert_all()
 
-    captured_images = []
-    for line in proc.stdout.splitlines():
-        if line.startswith("__MANIFEST__"):
-            captured_images = json.loads(line[len("__MANIFEST__"):])
-        else:
-            print(line)
-    if proc.stderr.strip():
-        print(proc.stderr.strip(), file=sys.stderr)
-
+    captured_images = payload.get("captured") or []
     if not captured_images:
         captured_images = [
             {"file": f"{theme}/{vp['name']}.png", "theme": theme, "viewport": vp["name"],
@@ -810,14 +1036,33 @@ def cmd_shots(args):
             for theme in themes for vp in viewports
         ]
 
+    transient = []
+    for entry in payload.get("probes") or []:
+        probe = {"base": os.path.join(out_dir, entry.get("file") or ""), "probe": entry.get("probe") or "",
+                 "base_dom": entry.get("baseDom") or {}, "later_dom": entry.get("laterDom") or {}}
+        verdict, info = _runtime_transient_check(probe)
+        transient.append({"image": entry.get("file"), "verdict": verdict, "reason": info.get("reason"),
+                          "delay_s": info.get("delay_s")})
+
     manifest = {
         "label": label, "when": now(), "url": url, "themes": themes,
         "viewports": viewports, "states": [s.get("name") for s in states],
-        "language": options["locale"], "capture": "Playwright Chromium",
-        "full_page": options["fullPage"],
+        "language": locale, "capture": "Playwright Chromium",
+        "full_page": bool(payload.get("full_page", full_page)),
+        "paused": bool(payload.get("paused")),
+        "settle_ms": int(settle_ms),
         "images": captured_images,
+        "transient": transient,
     }
     dump(os.path.join(out_dir, "manifest.json"), manifest)
+
+
+def _first_probe(payload, out_dir):
+    """The first second-frame pair, whatever its verdict (used when a re-capture has to be judged anyway)."""
+    for entry in payload.get("probes") or []:
+        return {"base": os.path.join(out_dir, entry.get("file") or ""), "probe": entry.get("probe") or "",
+                "base_dom": entry.get("baseDom") or {}, "later_dom": entry.get("laterDom") or {}}
+    return None
 
 
 def cmd_size(args):
@@ -1423,6 +1668,8 @@ def cmd_start(args):
             rounds=args.rounds, themes=args.themes, url=args.url,
             viewports=args.viewports, wait_selector=args.wait_selector,
             full_page=args.full_page, locale=getattr(args, "locale", None),
+            src=getattr(args, "src", None), settle_ms=getattr(args, "settle_ms", None),
+            scroll=getattr(args, "scroll", None),
         ))
         print()
     else:
@@ -1463,6 +1710,11 @@ def cmd_start(args):
             run_dir=root, label=label, url=args.url, themes=args.themes,
             viewports=args.viewports, wait_selector=args.wait_selector,
             full_page=args.full_page, locale=getattr(args, "locale", None),
+            src=getattr(args, "src", None), settle_ms=getattr(args, "settle_ms", None),
+            scroll=getattr(args, "scroll", None),
+            allow_transient=bool(getattr(args, "allow_transient", False)),
+            no_auto_hold=bool(getattr(args, "no_auto_hold", False)),
+            no_hold_check=bool(getattr(args, "no_hold_check", False)),
         ))
     print()
 
@@ -1714,14 +1966,859 @@ def cmd_preflight(args):
         if os.path.splitext(fp)[1].lower() in (".html", ".htm"):
             if 'name="viewport"' not in text and "name='viewport'" not in text:
                 issues.append((fp, 1, "viewport-meta", "HTML entry point has no viewport meta tag."))
+
+    for finding in _transient_findings(_TransientIndex(files)):
+        nav_path, nav_line, _nav_kind = finding["nav"]
+        issues.append((nav_path, nav_line, "transient-screen", _transient_issue_text(finding)))
+
     if not issues:
         print(f"preflight OK: checked {len(files)} web file(s), 0 heuristic warnings.")
         return
     print(f"preflight: {len(issues)} heuristic warning(s) across {len(files)} file(s):\n")
     for path, lineno, code, msg in issues:
-        print(f"  [{code:<17}] {path}:{lineno}\n                     {msg}")
+        print(f"  [{code:<17}] {path}:{lineno}")
+        for detail in msg.splitlines():
+            print(f"                     {detail}")
     if args.strict:
         sys.exit(1)
+
+
+# ---------- transient screens: repo-wide detection (0 tokens) ----------
+
+# A transient screen navigates away on its own: a splash, an intro, an OTP or success redirect, or an auth guard
+# that pushes the login route once the session resolves. The timer and the navigation routinely live in different
+# files (a hook arms the timer, the page navigates on the state it returns), so detection indexes the whole repo
+# and connects the two by the names they share. All local: no model calls, no new dependencies.
+
+TRANSIENT_TIMER_PATTERNS = [
+    ("setTimeout", re.compile(r"\bsetTimeout\s*\(")),
+    ("setInterval", re.compile(r"\bsetInterval\s*\(")),
+    ("requestAnimationFrame", re.compile(r"\brequestAnimationFrame\s*\(")),
+    ("animation end", re.compile(r"\b(onAnimationComplete|onTransitionEnd|animationend|transitionend)\b")),
+    ("sleep", re.compile(r"\b(?:await\s+)?(?:sleep|delay)\s*\(\s*\d")),
+    ("meta refresh", re.compile(r"http-equiv\s*=\s*[\"']?refresh", re.I)),
+]
+
+TRANSIENT_NAV_PATTERNS = [
+    ("router.push", re.compile(r"\brouter\.push\s*\(")),
+    ("router.replace", re.compile(r"\brouter\.replace\s*\(")),
+    ("navigate", re.compile(r"\bnavigate\s*\(")),
+    ("Navigate", re.compile(r"<\s*Navigate\b")),
+    ("redirect", re.compile(r"\bredirect\s*\(")),
+    ("location", re.compile(r"(?:\bwindow\.)?\blocation(?:\.href)?\s*=|\.location\.(?:assign|replace)\s*\(")),
+    ("history", re.compile(r"\bhistory\.(?:pushState|replaceState)\s*\(")),
+    ("window.open", re.compile(r"\bwindow\.open\s*\(")),
+    ("goto", re.compile(r"\bgoto\s*\(")),
+    ("meta refresh", re.compile(r"http-equiv\s*=\s*[\"']?refresh", re.I)),
+]
+
+JS_DEF_RE = re.compile(
+    r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?"
+    r"(?:function\s*\*?\s*([A-Za-z_$][\w$]*)"
+    r"|(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function\b|\()"
+    r"|([A-Za-z_$][\w$]*)\s*\([^;{}]*\)\s*\{)"
+)
+JS_SYMBOL_RE = re.compile(
+    r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function|class|const|let|var)\s+([A-Za-z_$][\w$]*)",
+    re.M,
+)
+JS_EXPORT_LIST_RE = re.compile(r"^\s*export\s*\{([^}]*)\}", re.M)
+JS_KEYWORDS = {
+    "if", "for", "while", "switch", "catch", "return", "else", "try", "do", "new", "function", "await",
+    "typeof", "instanceof", "case", "throw", "delete", "void", "in", "of", "yield", "super", "this",
+    "finally", "with", "import", "export", "default", "class", "const", "let", "var", "async",
+}
+SPLASH_NAME_RE = re.compile(r"splash|intro|onboard|welcome|loading|launch", re.I)
+
+
+def _js_defs(text):
+    """Best-effort `[(name, start_line, end_line)]` for the functions, components and methods in one file."""
+    lines = text.splitlines()
+    defs = []
+    for i, line in enumerate(lines):
+        s = line.strip()
+        if not s or s.startswith(("//", "/*", "*", "}")):
+            continue
+        m = JS_DEF_RE.match(s)
+        if not m:
+            continue
+        name = m.group(1) or m.group(2) or m.group(3)
+        if not name or name in JS_KEYWORDS:
+            continue
+        defs.append([name, i + 1, len(lines)])
+    for idx in range(len(defs) - 1):
+        defs[idx][2] = max(defs[idx][1], defs[idx + 1][1] - 1)
+    return [tuple(d) for d in defs]
+
+
+def _js_symbols(text):
+    """Component / hook / class names a file defines or re-exports (the names two files share)."""
+    found = set(JS_SYMBOL_RE.findall(text))
+    for group in JS_EXPORT_LIST_RE.findall(text):
+        for part in group.split(","):
+            name = part.strip().split(" as ")[-1].strip()
+            if re.match(r"^[A-Za-z_$][\w$]*$", name or ""):
+                found.add(name)
+    return found
+
+
+class _TransientIndex:
+    """Every source file in the scan, with its timer sites, navigation sites, definitions and symbols."""
+
+    def __init__(self, paths):
+        self.files = {}
+        for p in paths:
+            try:
+                with open(p, encoding="utf-8", errors="ignore") as fh:
+                    self.files[p] = fh.read()
+            except OSError:
+                continue
+        self.defs = {p: _js_defs(t) for p, t in self.files.items()}
+        self.symbols = {p: _js_symbols(t) for p, t in self.files.items()}
+        self.defs_by_name = {}
+        for p, ds in self.defs.items():
+            for name, start, end in ds:
+                self.defs_by_name.setdefault(name, []).append((p, start, end))
+        self.timers = []
+        self.navs = []
+        for p, text in self.files.items():
+            real = []
+            for i, line in enumerate(text.splitlines(), 1):
+                s = line.strip()
+                if not s or s.startswith(("//", "/*", "*")):
+                    continue
+                for kind, rx in TRANSIENT_TIMER_PATTERNS:
+                    if rx.search(line):
+                        real.append((p, i, kind))
+                        break
+                for kind, rx in TRANSIENT_NAV_PATTERNS:
+                    if rx.search(line):
+                        self.navs.append((p, i, kind))
+                        break
+            self.timers.extend(real)
+            if not real and SPLASH_NAME_RE.search(os.path.basename(p)):
+                # A splash route that navigates without a timer in sight is still timed (plugin, meta tag, guard).
+                self.timers.append((p, 1, "splash screen"))
+        self.guarded = {p for p, t in self.files.items() if "hillclimbHold" in t or "HILLCLIMB_HOLD" in t}
+        self.navs_by_file = {}
+        for p, line, kind in self.navs:
+            self.navs_by_file.setdefault(p, []).append((line, kind))
+        self.timers_by_file = {}
+        for p, line, kind in self.timers:
+            self.timers_by_file.setdefault(p, []).append((line, kind))
+
+    def enclosing_def(self, path, line):
+        """The outermost definition whose body contains `line`, or None."""
+        best = None
+        for name, start, end in self.defs.get(path, []):
+            if start <= line <= end and (best is None or start < best[1]):
+                best = (name, start, end)
+        return best
+
+    def names_near(self, path, line, stop_after=20):
+        """Names defined elsewhere in the repo that this site's code calls or hands around."""
+        lines = (self.files.get(path) or "").splitlines()
+        enc = self.enclosing_def(path, line)
+        start = enc[1] if enc else line
+        stop = min(len(lines), max(line, start) + stop_after)
+        found = set()
+        for raw in lines[start - 1:stop]:
+            s = raw.strip()
+            if not s or s.startswith("//"):
+                continue
+            for name in re.findall(r"[A-Za-z_$][\w$]*", s):
+                if name in self.defs_by_name:
+                    found.add(name)
+        if enc:
+            found.discard(enc[0])
+        return found
+
+
+def _same_feature(a, b):
+    """True when two files sit in the same feature folder (same dir, or one dir nests the other)."""
+    da = os.path.dirname(os.path.abspath(a)).split(os.sep)
+    db = os.path.dirname(os.path.abspath(b)).split(os.sep)
+    if da == db:
+        return True
+    shorter, longer = (da, db) if len(da) <= len(db) else (db, da)
+    if len(shorter) < 2:
+        return False
+    return longer[:len(shorter)] == shorter
+
+
+def _transient_findings(index):
+    """Timer sites connected to navigation sites: same file, one call hop either way, or a shared symbol.
+
+    One finding per navigation site, carrying the timer's file:line, the navigation's file:line and the link
+    between them. Files carrying a hold guard are treated as already held.
+    """
+    raw = []
+
+    def add(priority, timer, nav, link):
+        raw.append((priority, timer, nav, link))
+
+    for path, timers in index.timers_by_file.items():
+        if path in index.guarded:
+            continue
+        navs = index.navs_by_file.get(path)
+        if navs:
+            timer = timers[0]
+            priority = 3 if timer[1] == "splash screen" else 0
+            add(priority, (path, timer[0], timer[1]), (path, navs[0][0], navs[0][1]), "same file")
+
+    # One call hop: the timer's file calls a function whose body navigates somewhere else.
+    for path, line, kind in index.timers:
+        if path in index.guarded:
+            continue
+        for name in sorted(index.names_near(path, line)):
+            for def_path, def_start, def_end in index.defs_by_name.get(name, []):
+                if def_path == path or def_path in index.guarded:
+                    continue
+                navs = [(l, k) for (l, k) in index.navs_by_file.get(def_path, []) if def_start <= l <= def_end]
+                if navs:
+                    add(1, (path, line, kind), (def_path, navs[0][0], navs[0][1]),
+                        f"{os.path.basename(path)}:{line} calls {name}() defined at "
+                        f"{os.path.basename(def_path)}:{def_start}")
+
+    # One call hop, the other direction: the navigating code calls something that arms a timer elsewhere.
+    for nav_path, nav_line, nav_kind in index.navs:
+        if nav_path in index.guarded:
+            continue
+        for name in sorted(index.names_near(nav_path, nav_line)):
+            for def_path, def_start, def_end in index.defs_by_name.get(name, []):
+                if def_path == nav_path or def_path in index.guarded:
+                    continue
+                timers = [(l, k) for (l, k) in index.timers_by_file.get(def_path, []) if def_start <= l <= def_end]
+                if timers:
+                    add(1, (def_path, timers[0][0], timers[0][1]), (nav_path, nav_line, nav_kind),
+                        f"{os.path.basename(nav_path)}:{nav_line} navigates; that code calls {name}() defined at "
+                        f"{os.path.basename(def_path)}:{def_start}, which arms the timer")
+
+    # Shared symbol (a hook, a context, a store) inside one feature folder: the hook arms, the page navigates.
+    for path, line, kind in index.timers:
+        if path in index.guarded:
+            continue
+        symbols = set(index.symbols.get(path, set()))
+        if not symbols:
+            continue
+        for nav_path, navs in index.navs_by_file.items():
+            if nav_path == path or nav_path in index.guarded or not _same_feature(path, nav_path):
+                continue
+            nav_text = index.files.get(nav_path) or ""
+            shared = sorted(s for s in symbols if re.search(r"\b" + re.escape(s) + r"\b", nav_text))
+            if shared:
+                add(2, (path, line, kind), (nav_path, navs[0][0], navs[0][1]),
+                    f"{os.path.basename(path)}:{line} arms the timer; {os.path.basename(nav_path)}:"
+                    f"{navs[0][0]} navigates and shares {shared[0]}")
+
+    findings = []
+    seen_nav = set()
+    for priority, timer, nav, link in sorted(raw, key=lambda r: r[0]):
+        if (nav[0], nav[1]) in seen_nav:
+            continue
+        seen_nav.add((nav[0], nav[1]))
+        findings.append({"timer": timer, "nav": nav, "link": link})
+    return findings
+
+
+def _transient_issue_text(finding):
+    tp, tl, tk = finding["timer"]
+    np, nl, nk = finding["nav"]
+    return "\n".join([
+        f"timer:    {tk} at {tp}:{tl}",
+        f"navigate: {nk} at {np}:{nl}",
+        f"link:     {finding['link']}",
+        "Auto-navigating/timed screen detected; hold it with a one-line guard in front of the timed "
+        f"navigation (`hc hold` writes and reverts it), or start the dev server with HILLCLIMB_HOLD=1 when the "
+        "redirect happens on the server.",
+    ])
+
+
+# ---------- transient screen: runtime confirmation (0 tokens) ----------
+
+TRANSIENT_SECOND_FRAME_DELAY = 1.5
+
+
+def _masked_fingerprint(png_bytes):
+    """A fingerprint that ignores a caret, a hover glow and sub-pixel noise. Exact bytes without Pillow."""
+    if not png_bytes:
+        return ""
+    if not _has_pillow():
+        return hashlib.sha256(png_bytes).hexdigest()
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(png_bytes)).convert("L")
+        w, h = im.size
+        top, bottom = int(h * 0.08), int(h * 0.94)
+        im = im.crop((0, top, w, max(top + 1, bottom))).resize((64, 64), Image.LANCZOS)
+        im = im.point(lambda p: (p // 16) * 16)
+        return hashlib.sha256(im.tobytes()).hexdigest()
+    except Exception:
+        return hashlib.sha256(png_bytes).hexdigest()
+
+
+def _frame_change_ratio(first, second):
+    """Fraction of the content area that differs between two PNG frames, browser chrome masked. None w/o Pillow."""
+    if not _has_pillow():
+        return None
+    try:
+        from PIL import Image, ImageChops
+        a = Image.open(io.BytesIO(first)).convert("L")
+        b = Image.open(io.BytesIO(second)).convert("L")
+        if a.size != b.size:
+            return 1.0
+        w, h = a.size
+        top, bottom = int(h * 0.08), int(h * 0.94)
+        a, b = a.crop((0, top, w, bottom)), b.crop((0, top, w, bottom))
+        diff = ImageChops.difference(a, b).point(lambda p: 255 if p > 14 else 0)
+        changed = diff.histogram()[255]
+        total = diff.size[0] * diff.size[1]
+        return (changed / float(total)) if total else 0.0
+    except Exception:
+        return None
+
+
+def _read_bytes(path):
+    try:
+        with open(path, "rb") as fh:
+            return fh.read()
+    except OSError:
+        return b""
+
+
+def _runtime_transient_check(probe, delay=None):
+    """Second frame `delay` seconds after the settled baseline: did the page become a different page?
+
+    Local only - two screenshots, a masked hash compare and the DOM/accessibility snapshots the capture took.
+    Returns (verdict, info) with verdict "stable", "same-screen-change" or "different-screen".
+    """
+    delay = TRANSIENT_SECOND_FRAME_DELAY if delay is None else delay
+    base_bytes = _read_bytes(probe.get("base") or "")
+    later_bytes = _read_bytes(probe.get("probe") or "")
+    base_dom = probe.get("base_dom") or {}
+    later_dom = probe.get("later_dom") or {}
+    base_fp = _masked_fingerprint(base_bytes)
+    later_fp = _masked_fingerprint(later_bytes)
+    info = {"base_fingerprint": base_fp, "later_fingerprint": later_fp, "delay_s": delay}
+    if not later_bytes:
+        info["reason"] = "no second frame was taken"
+        return "stable", info
+    if later_fp == base_fp:
+        info["reason"] = "identical after the delay"
+        return "stable", info
+    base_sig = tuple(base_dom.get("sig") or ()) or None
+    later_sig = tuple(later_dom.get("sig") or ()) or None
+    if base_sig is not None and base_sig == later_sig:
+        info["reason"] = "the same DOM tree, only pixels moved"
+        return "same-screen-change", info
+    raw_base_labels = base_dom.get("labels")
+    raw_later_labels = later_dom.get("labels")
+    base_texts = set(raw_base_labels) if raw_base_labels is not None else None
+    later_texts = set(raw_later_labels) if raw_later_labels is not None else None
+    ratio = _frame_change_ratio(base_bytes, later_bytes)
+    info["change_ratio"] = ratio
+    if base_texts and later_texts:
+        overlap = len(base_texts & later_texts) / float(max(len(base_texts), len(later_texts)))
+        info["text_overlap"] = overlap
+        if overlap < 0.5:
+            info["reason"] = f"only {overlap:.0%} of the on-screen labels survived"
+            return "different-screen", info
+        info["reason"] = f"{overlap:.0%} of the labels are still on screen"
+        return "same-screen-change", info
+    if base_texts is not None and not base_texts and later_texts and len(later_texts) >= 2:
+        info["reason"] = "an unlabelled frame became a labelled page"
+        return "different-screen", info
+    if base_texts is None:
+        info["reason"] = "no baseline DOM snapshot (the page was still hydrating)"
+        return "same-screen-change", info
+    if ratio is not None and ratio >= 0.75:
+        info["reason"] = f"{ratio:.0%} of the frame changed and no labels survived"
+        return "different-screen", info
+    info["reason"] = "the frame changed inside the same page"
+    return "same-screen-change", info
+
+
+# ---------- transient screen: the hold guard, its record, and the revert ----------
+
+AUTO_HOLD_MAX_CANDIDATES = 3
+AUTO_HOLD_PAUSE_TIMEOUT = 2.0
+AUTO_HOLD_SHORT_TIMER_S = 2.0
+AUTO_HOLD_SERVER_WAIT_S = 2.5
+
+HOLD_FLAG = "window.__hillclimbHold"
+HOLD_ENV = "HILLCLIMB_HOLD"
+JS_HOLD_COND = 'typeof window !== "undefined" && window.__hillclimbHold'
+SERVER_HOLD_COND = f'process.env.{HOLD_ENV} === "1"'
+HOLD_COMMENT = "/* hillclimb: temporary hold - remove after climb */"
+META_HOLD_SECONDS = 3600
+JS_DURATION_RE = re.compile(r"(?:setTimeout|setInterval)\s*\([^;]*?,\s*(\d[\d_]*)\s*\)")
+JS_DELAY_PROP_RE = re.compile(r"\b(?:delay|duration|timeout|ms)\s*:\s*(\d[\d_]*)")
+META_REFRESH_DELAY_RE = re.compile(r"content\s*=\s*[\"']\s*(\d+)")
+JS_MS_TAIL_RE = re.compile(r",\s*(\d[\d_]{2,})\s*[,)]")
+META_REFRESH_NUMBER_RE = re.compile(r"(content\s*=\s*[\"']\s*)(\d+)")
+
+
+def _js_duration_seconds(text):
+    """The length of the first timer duration in a snippet, in seconds, or None when it is not a literal."""
+    match = JS_DURATION_RE.search(text or "")
+    if match:
+        return float(match.group(1).replace("_", "")) / 1000.0
+    match = JS_DELAY_PROP_RE.search(text or "")
+    if match:
+        return float(match.group(1).replace("_", "")) / 1000.0
+    match = JS_MS_TAIL_RE.search(text or "")
+    if match:
+        # a multi-line setTimeout: the delay is the bare millisecond number after a comma
+        return float(match.group(1).replace("_", "")) / 1000.0
+    match = META_REFRESH_DELAY_RE.search(text or "")
+    if match:
+        return float(match.group(1))
+    return None
+
+
+def _timer_seconds(index, finding):
+    """How long the timed callback waits before it navigates, read from the source, or None if not literal."""
+    path, line = finding["timer"][0], finding["timer"][1]
+    lines = (index.files.get(path) or "").splitlines()
+    window = " ".join(lines[max(0, line - 1):line + 4])
+    return _js_duration_seconds(window)
+
+
+def _hold_path(root):
+    return os.path.join(root, "transient_hold.json")
+
+
+def _pending_holds(root):
+    holds = load(_hold_path(root), [])
+    holds = holds if isinstance(holds, list) else []
+    return [h for h in holds if not h.get("reverted")]
+
+
+def _guardable_statement(lines, line_no, meta=False):
+    """The statement a hold can wrap, or None when the line is not one plain statement."""
+    if not (1 <= line_no <= len(lines)):
+        return None
+    raw = lines[line_no - 1]
+    s = raw.strip()
+    if meta:
+        return raw if re.search(r"http-equiv\s*=\s*[\"']?refresh", s, re.I) else None
+    if not s or s.startswith(("//", "/*", "*", "<", "}")):
+        return None
+    if not s.endswith((";", ")")):
+        return None
+    if s.startswith(("else", "case ", "default:", "import ", "export ", "for ", "while ", "do ", "try")):
+        return None
+    if s.count("(") != s.count(")"):
+        return None
+    return raw
+
+
+def _guarded_line(raw, finding):
+    """The same statement with a hold in front of it: valid at any depth, and reverted by restoring the line."""
+    indent = re.match(r"[ \t]*", raw).group(0)
+    statement = raw.strip()
+    timer_kind = finding["timer"][2]
+    if timer_kind == "meta refresh":
+        return META_REFRESH_NUMBER_RE.sub(lambda m: f"{m.group(1)}{META_HOLD_SECONDS}", raw, count=1)
+    server_side = bool(re.search(r"\bredirect\s*\(", statement)) and not re.search(r"\brouter\b", statement)
+    cond = SERVER_HOLD_COND if server_side else JS_HOLD_COND
+    if statement.startswith("return "):
+        return f"{indent}if (!({cond})) {statement} {HOLD_COMMENT}\n"
+    return f"{indent}if ({cond}) {{ {HOLD_COMMENT} }} else {statement}\n"
+
+
+def _apply_transient_guard(root, finding, fatal=True):
+    """Wrap the timed navigation (or its timer) in a hold, and record it so the run can put the file back."""
+    timer_path, timer_line = finding["timer"][0], finding["timer"][1]
+    for path, line in ((finding["nav"][0], finding["nav"][1]), (timer_path, timer_line)):
+        try:
+            with open(path, encoding="utf-8", errors="ignore") as fh:
+                lines = fh.read().splitlines(keepends=True)
+        except OSError:
+            continue
+        if any("hillclimbHold" in l or "HILLCLIMB_HOLD" in l for l in lines):
+            continue
+        raw = _guardable_statement(lines, line, meta=(finding["timer"][2] == "meta refresh"))
+        if raw is None:
+            continue
+        guarded = _guarded_line(raw, finding)
+        if guarded.rstrip("\n") == raw.rstrip("\n"):
+            continue
+        lines[line - 1] = guarded
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("".join(lines))
+        record = {
+            "id": f"guard:{os.path.abspath(path)}:{line}", "kind": "guard",
+            "file": os.path.abspath(path), "line": line,
+            "original_line": raw, "guard_line": guarded,
+            "timer": [timer_path, timer_line], "timer_kind": finding["timer"][2],
+            "nav": [finding["nav"][0], finding["nav"][1]], "link": finding["link"],
+            "when": now(), "reverted": False,
+        }
+        holds = load(_hold_path(root), [])
+        holds = holds if isinstance(holds, list) else []
+        holds = [h for h in holds if h.get("reverted") or h.get("file") != record["file"]]
+        holds.append(record)
+        dump(_hold_path(root), holds)
+        return record
+    if not fatal:
+        return None
+    die("transient screen: no safe place for a hold guard.\n"
+        f"  timer    {timer_path}:{timer_line}\n  navigate {finding['nav'][0]}:{finding['nav'][1]}\n"
+        f"  link     {finding['link']}\n"
+        "  (a guard is already in that file if `hc status` lists a pending hold: revert it, reload, capture again.)\n"
+        "  wrap the timed navigation by hand in "
+        f"`if ({JS_HOLD_COND}) {{}} else ...;`, or pass --allow-transient to keep this capture.")
+
+
+def _revert_hold_record(record):
+    """Undo one recorded edit: put the original statement (or meta content) back where the guard sits."""
+    path = record.get("file") or ""
+    if not path or not os.path.exists(path):
+        return path, False
+    with open(path, encoding="utf-8", errors="ignore") as fh:
+        lines = fh.read().splitlines(keepends=True)
+    guard = (record.get("guard_line") or "").rstrip("\n")
+    original = record.get("original_line") or ""
+    removed = False
+    for index, line in enumerate(lines):
+        if line.rstrip("\n") != guard:
+            continue
+        if original:
+            lines[index] = original if original.endswith("\n") else original + "\n"
+        else:
+            del lines[index]
+        removed = True
+        break
+    if removed:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("".join(lines))
+    return path, removed
+
+
+class _AutoHoldSession:
+    """Every edit one capture run made, so the run can put the project back exactly as it found it."""
+
+    def __init__(self, root):
+        self.root = root
+        self.records = []
+
+    def add(self, record):
+        if record:
+            self.records.append(record)
+        return record
+
+    def revert_all(self, verbose=True):
+        reverted = []
+        for record in self.records:
+            if record.get("reverted"):
+                continue
+            path, removed = _revert_hold_record(record)
+            record["reverted"] = True
+            record["reverted_at"] = now()
+            reverted.append((path, removed))
+            if verbose:
+                print(f"reverted {path}" + ("" if removed else " (the guard line was not found)"))
+        self.persist()
+        return reverted
+
+    def persist(self):
+        """Write these records back into the run's transient_hold.json, so `hc hold` still knows about them."""
+        if not self.records:
+            return
+        holds = load(_hold_path(self.root), [])
+        holds = holds if isinstance(holds, list) else []
+        by_id = {h.get("id"): i for i, h in enumerate(holds)}
+        for record in self.records:
+            if record.get("id") in by_id:
+                holds[by_id[record["id"]]] = record
+            else:
+                holds.append(record)
+        dump(_hold_path(self.root), holds)
+
+
+def _revert_record(root, record):
+    """Undo one edit right away (a candidate that did not hold) and mark it reverted in transient_hold.json."""
+    if not record or record.get("reverted"):
+        return None
+    path, removed = _revert_hold_record(record)
+    record["reverted"] = True
+    record["reverted_at"] = now()
+    print(f"auto-hold: reverted {path}" + ("" if removed else " (the guard line was not found)"))
+    holds = load(_hold_path(root), [])
+    holds = holds if isinstance(holds, list) else []
+    for index, existing in enumerate(holds):
+        if existing.get("id") == record.get("id"):
+            holds[index] = record
+    dump(_hold_path(root), holds)
+    return path, removed
+
+
+def _enclosing_symbol(text, line):
+    """The function / component a line sits inside (a JS analogue of the enclosing class)."""
+    best = None
+    for number, raw in enumerate(text.splitlines(), 1):
+        if number > line:
+            break
+        match = JS_DEF_RE.match(raw.strip())
+        if match:
+            best = match.group(1) or match.group(2) or match.group(3)
+    return best
+
+
+def _candidate_tier(index, finding):
+    """How close a timed callback sits to the navigation it causes: 0 same file, 1 same function, 2 a hop away."""
+    timer_path, timer_line = finding["timer"][0], finding["timer"][1]
+    nav_path, nav_line = finding["nav"][0], finding["nav"][1]
+    if os.path.abspath(timer_path) == os.path.abspath(nav_path):
+        return 0
+    timer_sym = _enclosing_symbol(index.files.get(timer_path) or "", timer_line)
+    nav_sym = _enclosing_symbol(index.files.get(nav_path) or "", nav_line)
+    if timer_sym and timer_sym == nav_sym:
+        return 1
+    return 2
+
+
+def _url_hint(url):
+    """The last path segment of the page under review: 'splash' for /splash or /splash.html."""
+    try:
+        path = urllib.parse.urlparse(url or "").path
+    except Exception:
+        return ""
+    parts = [part for part in path.split("/") if part]
+    if not parts:
+        return ""
+    return os.path.splitext(parts[-1])[0].lower()
+
+
+def _relates_to_url(finding, hint):
+    """True when either end of a finding lives in a file named after the page under review."""
+    if not hint:
+        return True
+    for path in (finding["nav"][0], finding["timer"][0]):
+        parts = os.path.abspath(path).lower().replace(os.sep, "/").split("/")
+        if any(hint in part for part in parts):
+            return True
+    return False
+
+
+def _rank_transient_candidates(index, findings, limit=AUTO_HOLD_MAX_CANDIDATES, url=None):
+    """The callbacks worth trying: the page under review first, then nearest link, at most `limit` of them."""
+    hint = _url_hint(url)
+    ranked = []
+    for order, finding in enumerate(findings):
+        item = dict(finding)
+        item["tier"] = _candidate_tier(index, finding)
+        item["related"] = _relates_to_url(finding, hint)
+        ranked.append((0 if item["related"] else 1, item["tier"], order, item))
+    ranked.sort(key=lambda row: (row[0], row[1], row[2]))
+    return [row[3] for row in ranked[:limit]]
+
+
+def _dev_server_ready(url, timeout=AUTO_HOLD_SERVER_WAIT_S):
+    """Wait for the dev server to serve the edited module again, so the re-capture sees the guard."""
+    if not url:
+        return True
+    deadline = time.monotonic() + max(timeout, 0.1)
+    while True:
+        try:
+            with urllib.request.urlopen(url, timeout=3) as resp:
+                if resp.status < 500:
+                    return True
+        except Exception:
+            pass
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.3)
+
+
+# ---------- transient screen: auto-hold loop (0 tokens) ----------
+
+def _short_timer_hint(seconds):
+    return (
+        f"pausing would lose the race here: the timer fires about {seconds:g}s after the page is up, and the "
+        "pause has to be issued, confirmed and screenshotted inside that window. Three ways out that work: "
+        "guard the callback by hand with a one-line hold "
+        f"(`if ({JS_HOLD_COND}) {{}} else ...;`), run the dev server with {HOLD_ENV}=1 when the redirect is "
+        "server-side, or drive the clock instead of racing it - `page.clock.install()` then `fastForward(ms)` "
+        "lands the exact millisecond with no timer running. A server-rendered splash is painted before hydration, "
+        "so a plain screenshot at domcontentloaded lands it with no hold at all"
+    )
+
+
+def _auto_hold(root, cfg, src, recapture, session=None, url=None):
+    """Find the timed callback, hold it, prove it holds, and hand back a clean baseline.
+
+    Candidates are tried nearest link first (same file, then same function, then a one-hop link), at most
+    AUTO_HOLD_MAX_CANDIDATES of them: each one is guarded, the dev server is given a moment, the page is
+    reloaded, the route is re-entered and the baseline is captured again and checked after the same delay that
+    caught the navigation. A candidate that still navigates is reverted and the next one is tried. When no
+    candidate can be guarded, the frame is taken with the page frozen instead.
+
+    Returns (status, detail): "held", "paused", or "stopped" (detail says why).
+    """
+    cfg = cfg or {}
+    index = _TransientIndex(_web_files(src) if os.path.isdir(src) else [src])
+    findings = _transient_findings(index)
+    if not findings:
+        if index.guarded:
+            return "stopped", (
+                "a hold guard is already in the source, so the running page is still the old build: revert it "
+                "(`hc hold --revert`), let the dev server reload, then capture again")
+        return "stopped", (
+            f"no timer/navigation pair found under {src}, so the auto-navigation cannot be identified and "
+            "held: widen --src, or pass --allow-transient to keep this capture")
+    candidates = _rank_transient_candidates(index, findings, url=url or cfg.get("url"))
+    if any(c.get("related") for c in candidates):
+        # the page under review is in this scan: never edit a different page to hold it
+        candidates = [c for c in candidates if c.get("related")]
+    for candidate in candidates:
+        candidate["timer_s"] = _timer_seconds(index, candidate)
+    print(f"auto-hold: {len(findings)} timed navigation(s) matched; trying the nearest {len(candidates)}")
+    tried = []
+    for number, finding in enumerate(candidates, 1):
+        record = _apply_transient_guard(root, finding, fatal=False)
+        if not record:
+            tried.append(f"candidate {number} has no single statement to guard "
+                         f"({finding['nav'][0]}:{finding['nav'][1]})")
+            continue
+        if session is not None:
+            session.add(record)
+        print(f"auto-hold: candidate {number}/{len(candidates)} - hold at {record['file']}:{record['line']} "
+              f"({record['link']})")
+        _dev_server_ready(cfg.get("url"))
+        ok, detail = recapture()
+        if not ok:
+            tried.append(f"candidate {number} could not reload into the held page ({detail})")
+            _revert_record(root, record)
+            continue
+        verdict, info = detail
+        if verdict == "different-screen":
+            tried.append(f"candidate {number} still navigated ({info.get('reason')})")
+            print(f"auto-hold: candidate {number} did not hold ({info.get('reason')}); reverting it and trying "
+                  "the next")
+            _revert_record(root, record)
+            continue
+        print(f"auto-hold: candidate {number} holds the page ({info.get('reason')})")
+        return "held", f"candidate {number}/{len(candidates)} held the page: {record['link']}"
+
+    reason = "; ".join(tried) or "no candidate could be guarded"
+    pool = [c for c in candidates if c.get("related", True)] or candidates
+    short = [c for c in pool if c.get("timer_s") is not None and c["timer_s"] < AUTO_HOLD_SHORT_TIMER_S]
+    if short:
+        seconds = min(c["timer_s"] for c in short)
+        return "stopped", f"{reason}. {_short_timer_hint(seconds)}"
+    print(f"auto-hold: no candidate held ({reason}); falling back to freezing the page for the frame")
+    ok, detail = recapture()
+    if not ok:
+        return "stopped", (f"{reason}. The freeze fallback needs the page back first, and that failed: {detail}")
+    return "paused", "captured with the page frozen (Page.setWebLifecycleState) around each shot"
+
+
+def _transient_gate(root, cfg, src, probe, allow_transient=False, shot_path=None, auto_hold=True,
+                    session=None, recapture=None):
+    """Confirm the baseline after the fact: a page that walks away on its own gets held, never captured wrong.
+
+    Returns {"status": ..., "detail": ...}: the caller re-captures when the status is "held" or "paused".
+    """
+    verdict, info = _runtime_transient_check(probe)
+    if verdict == "stable":
+        return {"status": "stable"}
+    if verdict == "same-screen-change":
+        print(f"frame moved after {info['delay_s']}s but the page stayed put ({info['reason']})")
+        return {"status": "same-screen"}
+    print(f"TRANSIENT_SCREEN: a different page appeared {info['delay_s']}s after the baseline "
+          f"({info['reason']})", file=sys.stderr)
+    if allow_transient:
+        print("capturing anyway (--allow-transient)", file=sys.stderr)
+        return {"status": "allowed"}
+    if not src:
+        _drop_shot(shot_path)
+        die("transient screen: the page navigated on its own, so this capture would be the destination page, "
+            "not the page under review.\n"
+            "  re-run with `--src src` (or the page's own folder) so the timed callback is located and held, "
+            "or pass --allow-transient to keep this capture.")
+    if not auto_hold:
+        index = _TransientIndex(_web_files(src) if os.path.isdir(src) else [src])
+        findings = _transient_findings(index)
+        if not findings:
+            _drop_shot(shot_path)
+            if index.guarded:
+                die("transient screen: a hold guard is already in the source, so the page is still the old "
+                    "build.\n  revert it with `hc hold --revert`, let the dev server reload, then capture again.")
+            die(f"transient screen: no timer/navigation pair found under {src}, so the auto-navigation cannot "
+                "be identified and held.\n  widen --src, or pass --allow-transient to keep this capture.")
+        if len(findings) > 1:
+            _drop_shot(shot_path)
+            lines = "\n".join(
+                f"  - timer {f['timer'][0]}:{f['timer'][1]} -> navigate {f['nav'][0]}:{f['nav'][1]} ({f['link']})"
+                for f in findings)
+            die("transient screen: several timed navigations match, so none was guarded:\n" + lines +
+                "\n  narrow --src to the page's own folder, or pass --allow-transient.")
+        record = _apply_transient_guard(root, findings[0])
+        _drop_shot(shot_path)
+        die(f"transient screen held: hold inserted at {record['file']}:{record['line']}\n"
+            f"  timer    {record['timer_kind']} at {record['timer'][0]}:{record['timer'][1]}\n"
+            f"  navigate {record['nav'][0]}:{record['nav'][1]}\n"
+            f"  link     {record['link']}\n"
+            "  next: let the dev server reload the page, then capture again.\n"
+            f"  cleanup: `hc hold {root} --revert` once the climb is done.")
+
+    if recapture is None:
+        _drop_shot(shot_path)
+        die("transient screen: no capture path to re-run, so the hold cannot be verified.")
+    status, detail = _auto_hold(root, cfg, src, recapture, session=session, url=(cfg or {}).get("url"))
+    if status in ("held", "paused"):
+        print(f"auto-hold: {detail}")
+        return {"status": status, "detail": detail}
+    _drop_shot(shot_path)
+    die("transient screen: the page navigated on its own and the automatic hold could not stop it.\n"
+        f"  {detail}\n"
+        "  fix: wrap the timed navigation by hand in a hold, pass --allow-transient to keep this capture, or "
+        "pass --no-auto-hold to go back to the step-by-step stop.")
+
+
+def _drop_shot(path):
+    """Remove a capture that would show the destination page instead of the page under review."""
+    if not path:
+        return
+    try:
+        os.remove(path)
+        print(f"dropped {path}", file=sys.stderr)
+    except OSError:
+        pass
+
+
+def cmd_hold(args):
+    root = args.run_dir
+    holds = load(_hold_path(root), [])
+    holds = holds if isinstance(holds, list) else []
+    pending = [h for h in holds if not h.get("reverted")]
+    if getattr(args, "revert", False):
+        if not pending:
+            print("hold: nothing to revert")
+            return
+        for h in pending:
+            existed = bool(h.get("file")) and os.path.exists(h["file"])
+            path, removed = _revert_hold_record(h)
+            h["reverted"] = True
+            h["reverted_at"] = now()
+            if not existed:
+                print(f"hold: {path} is gone; dropping the record", file=sys.stderr)
+                continue
+            print(f"reverted {path}" + ("" if removed else " (the guard line was not found)"))
+        dump(_hold_path(root), holds)
+        print("now reload the page once so timed navigation works normally again.")
+        return
+    if not pending:
+        print("hold: no pending transient holds")
+        return
+    for h in pending:
+        print(f"pending hold: {h['file']}:{h['line']}  ({h['when']})")
+        print(f"  guard:    {(h.get('guard_line') or '').strip()}")
+        print(f"  timer:    {h['timer'][0]}:{h['timer'][1]}")
+        print(f"  navigate: {h['nav'][0]}:{h['nav'][1]}  ({h['link']})")
+    print(f"revert with `hc hold {root} --revert` once the climb is done (mandatory cleanup).")
 
 
 # ---------- reporting views (logs + compare-html with Summary Mode, Timeline & Interactive Comparator) ----------
@@ -2173,6 +3270,10 @@ def cmd_status(args):
         elif c:
             parts.append(f"compare pending ({c.get('reason')})")
         print(f"  {label:<6} {' | '.join(parts) or 'no verdict yet'}")
+    pending_holds = _pending_holds(root)
+    if pending_holds:
+        print(f"cleanup: {len(pending_holds)} transient hold(s) still in the source - "
+              f"`{nxt('hold', root, '--revert')}`")
 
 
 def cmd_locate(args):
@@ -2199,6 +3300,9 @@ def main():
     s.add_argument("--url"); s.add_argument("--wait-selector"); s.add_argument("--viewports")
     s.add_argument("--rounds", type=int, default=4); s.add_argument("--themes"); s.add_argument("--full-page", action="store_true")
     s.add_argument("--locale", help="browser locale, e.g. en-US or ar-EG; recorded in manifest.json")
+    s.add_argument("--src", help="source folder the timed-navigation detection indexes (default: src, app, pages)")
+    s.add_argument("--settle-ms", type=int, help="milliseconds to wait for the page to settle before a shot (default: 900)")
+    s.add_argument("--scroll", type=int, help="extra viewport slices to capture down the page (0 = top viewport only)")
     s.set_defaults(fn=cmd_plan)
 
     s = sub.add_parser("discover"); s.add_argument("run_dir")
@@ -2225,6 +3329,14 @@ def main():
     s.add_argument("--full-page", action="store_true")
     s.add_argument("--themes", help="comma-separated: light, dark, or light,dark")
     s.add_argument("--locale", help="browser locale, e.g. en-US; overrides config")
+    s.add_argument("--src", help="source folder the timed-navigation detection indexes")
+    s.add_argument("--settle-ms", type=int, help="milliseconds to wait for the page to settle before a shot")
+    s.add_argument("--scroll", type=int, help="extra viewport slices to capture down the page")
+    s.add_argument("--allow-transient", action="store_true",
+                   help="keep the capture even when the page navigates away on its own")
+    s.add_argument("--no-auto-hold", action="store_true",
+                   help="stop at the first self-navigation and print the steps instead of holding it")
+    s.add_argument("--no-hold-check", action="store_true", help="skip the second-frame confirmation")
     s.set_defaults(fn=cmd_shots)
 
     s = sub.add_parser("size"); s.add_argument("image"); s.add_argument("max_side", nargs="?", type=int, default=1100)
@@ -2259,6 +3371,14 @@ def main():
     s.add_argument("--strict", action="store_true", help="abort before capture while lint finds a suspect")
     s.add_argument("--api", choices=["gemini", "openai", "openrouter"], help="optional automated vision API call")
     s.add_argument("--api-model"); s.add_argument("--api-url")
+    s.add_argument("--src", help="source folder the timed-navigation detection indexes (default: src)")
+    s.add_argument("--settle-ms", type=int, help="milliseconds to wait for the page to settle before a shot")
+    s.add_argument("--scroll", type=int, help="extra viewport slices to capture down the page")
+    s.add_argument("--allow-transient", action="store_true",
+                   help="keep the capture even when the page navigates away on its own")
+    s.add_argument("--no-auto-hold", action="store_true",
+                   help="stop at the first self-navigation and print the steps instead of holding it")
+    s.add_argument("--no-hold-check", action="store_true", help="skip the second-frame confirmation")
     s.set_defaults(fn=cmd_start)
 
     s = sub.add_parser("finish"); s.add_argument("run_dir"); s.add_argument("label"); s.add_argument("reply", nargs="?")
@@ -2285,6 +3405,10 @@ def main():
     s.add_argument("--path", help="web source file or directory to scan (default: src)")
     s.add_argument("--strict", action="store_true", help="exit 1 if any suspect is found")
     s.set_defaults(fn=cmd_lint)
+
+    s = sub.add_parser("hold"); s.add_argument("run_dir")
+    s.add_argument("--revert", action="store_true", help="put the files back the way the run found them")
+    s.set_defaults(fn=cmd_hold)
 
     s = sub.add_parser("next"); s.add_argument("run_dir"); s.set_defaults(fn=cmd_next)
     s = sub.add_parser("logs"); s.add_argument("run_dir"); s.add_argument("--round"); s.set_defaults(fn=cmd_logs)

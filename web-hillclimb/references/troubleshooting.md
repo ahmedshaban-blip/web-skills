@@ -13,6 +13,17 @@
 | Screenshot differs between rounds | Fix content, fonts, locale, viewport, animation, clock, randomized content and loading state before comparing. |
 | Full-page image too tall | Use the default viewport capture or target a specific page section/route. |
 
+## A page that navigates away on its own
+
+| Message | What to do |
+|---|---|
+| `TRANSIENT_SCREEN: a different page appeared ...s after the baseline` | The page under review redirected. The run holds it automatically when `--src` points at the source folder; the message names the frame it caught. |
+| `no timer/navigation pair found under <src>` | The detection found nothing to hold. Widen `--src` to the repo root, or pass `--allow-transient` when the destination page is what you actually want to review. |
+| `candidate N has no single statement to guard` | The navigation is inside JSX or spans several lines. The run tries the next candidate and then the freeze path; if all fail, wrap the call by hand in `if (typeof window !== "undefined" && window.__hillclimbHold) {} else ...;`. |
+| `Pausing would lose the race here: the timer fires about 0.9s ...` | The timer is under two seconds. Use a hand guard, start the dev server with `HILLCLIMB_HOLD=1`, or drive the clock with `page.clock.install()` and `fastForward(ms)`. |
+| `a hold guard is already in the source, so the running page is still the old build` | An earlier run was killed before cleanup. Run `hc hold --revert`, let the dev server reload, capture again. |
+| `hc status` prints `cleanup: N transient hold(s)` | The same thing, before the next round. `hc hold --revert` puts the files back exactly as they were. |
+
 ## PENDING or no verdict
 
 A reply was missing a required field, so no decision was made. Nothing needs to be scored by hand. Ask the same review chat for the exact Output JSON block using the same images, save its full reply, and retry the command from `next`.
