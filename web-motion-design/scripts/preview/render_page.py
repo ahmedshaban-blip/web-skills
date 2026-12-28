@@ -2,6 +2,7 @@
 import json
 
 from . import css_snippet, paths, rows, selection
+from .payload import groups_for, payload
 from .render_blocks import esc, render_scene
 
 MODES = ("calm", "medium", "bold")
@@ -78,13 +79,6 @@ def render_group(group, proposals, page):
                        for index, prop in enumerate(proposals) if prop["group"] == group["id"])))
 
 
-def groups_for(spec):
-    if spec["groups"]:
-        return spec["groups"]
-    return [{"id": "all", "name": "Proposals", "order": 0,
-             "proposals": [prop["id"] for prop in spec["proposals"]]}]
-
-
 def page_summary(spec):
     if spec.get("summary"):
         return spec["summary"]
@@ -96,35 +90,6 @@ def page_summary(spec):
                page["viewport"]["width"], page["viewport"]["height"], count,
                "" if count == 1 else "s", len(groups_for(spec)),
                "" if len(groups_for(spec)) == 1 else "s"))
-
-
-def payload(spec):
-    data = {"page": {"name": spec["page"]["name"], "job": spec["page"].get("job"),
-                     "mode": spec["page"]["mode"], "theme": spec["page"]["theme"]},
-            "groups": [], "proposals": []}
-    for group in groups_for(spec):
-        data["groups"].append({"id": group["id"], "name": group["name"],
-                               "proposals": group["proposals"]})
-    for prop in spec["proposals"]:
-        modes = {}
-        for mode, motion in prop["modes"].items():
-            modes[mode] = {
-                "duration": motion.get("duration"), "stagger": motion.get("stagger", 0),
-                "staggerMax": motion.get("staggerMax", 1), "hold": motion.get("hold", 900),
-                "shape": motion.get("shape"), "props": motion.get("props"),
-                "from": motion.get("from") or {}, "to": motion.get("to") or {},
-                "easing": motion.get("easing_css"),
-                "distance": motion.get("distance"),
-                "overshoot": motion.get("overshoot"),
-                "drawable": bool(motion.get("drawable") or motion.get("overridden")),
-                "exit": (motion.get("exit") or {}).get("duration"),
-            }
-        data["proposals"].append({
-            "id": prop["id"], "name": prop["name"], "group": prop["group"],
-            "row": prop["row"], "mode": prop["mode"], "targets": prop["targets"],
-            "reduced": prop["reduced"]["duration"], "modes": modes,
-        })
-    return data
 
 
 def _read(path):

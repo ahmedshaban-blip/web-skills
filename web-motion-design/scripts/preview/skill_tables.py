@@ -7,7 +7,7 @@ edits the preview with it.
 """
 import re
 
-from . import paths
+from . import md_tables, paths
 
 MODES = ("calm", "medium", "bold")
 
@@ -17,58 +17,21 @@ def _read(path):
         return fh.read()
 
 
-def _cells(line):
-    return [cell.strip() for cell in line.strip().strip("|").split("|")]
-
-
-def tables(text):
-    """Every markdown table in a document, each a list of rows of cells."""
-    found, block = [], []
-    for line in text.splitlines():
-        if line.lstrip().startswith("|"):
-            block.append(_cells(line))
-        elif block:
-            found.append(block)
-            block = []
-    if block:
-        found.append(block)
-    return found
-
-
-def _is_divider(row):
-    return all(set(cell) <= set("-: ") and cell for cell in row)
-
-
-def _mode_columns(header):
-    """The index of each mode's column, from a header that names the modes."""
-    index = {}
-    for position, cell in enumerate(header):
-        low = cell.lower()
-        for mode in MODES:
-            if mode in low and mode not in index:
-                index[mode] = position
-    return index if len(index) == 3 else {}
-
-
 def mode_defaults():
     """The three-mode table in SKILL.md: enter/exit, travel, stagger, caps."""
     text = _read(paths.SKILL_MD)
-    for rows in tables(text):
-        columns = _mode_columns(rows[0])
+    for rows in md_tables.tables(text):
+        columns = md_tables.mode_columns(rows[0], MODES)
         if not columns:
             continue
         by_name = {}
         for row in rows[1:]:
-            if _is_divider(row) or not row or not row[0]:
+            if md_tables.is_divider(row) or not row or not row[0]:
                 continue
             by_name[row[0].strip("* ").lower()] = row
         if "enter / exit" not in by_name:
             continue
-        out = {}
-        for mode in MODES:
-            column = columns[mode]
-            out[mode] = _mode_row(by_name, column)
-        return out
+        return {mode: _mode_row(by_name, columns[mode]) for mode in MODES}
     raise RuntimeError("SKILL.md has no three-mode table with an 'Enter / exit' row")
 
 
@@ -121,15 +84,15 @@ def slug(name):
 def decision_rows():
     """The per-interaction decision table in references/motion.md §1."""
     text = _read(paths.MOTION_MD)
-    for rows in tables(text):
-        columns = _mode_columns(rows[0])
+    for rows in md_tables.tables(text):
+        columns = md_tables.mode_columns(rows[0], MODES)
         if not columns or len(rows[0]) != 5:
             continue
         if "interaction" not in rows[0][0].lower():
             continue
         out = []
         for position, row in enumerate(rows[1:]):
-            if _is_divider(row) or len(row) < 5 or not row[0]:
+            if md_tables.is_divider(row) or len(row) < 5 or not row[0]:
                 continue
             interaction = row[0].strip("* ").strip()
             out.append({
@@ -145,14 +108,12 @@ def decision_rows():
 
 def curves():
     """The easing vocabulary in references/motion.md §4: token -> CSS value."""
-    text = _read(paths.MOTION_MD)
     found = {}
-    for rows in tables(text):
+    for rows in md_tables.tables(_read(paths.MOTION_MD)):
         for row in rows:
             if len(row) < 2:
                 continue
-            token = row[0].strip("` ")
-            css = row[1].strip("` ")
+            token, css = row[0].strip("` "), row[1].strip("` ")
             if token.startswith("--ease") or token == "linear":
                 found[token] = css
     if not found:
@@ -167,8 +128,3 @@ def curve_for(name, table):
         if candidate in table:
             return table[candidate]
     return table.get("--ease-out-cubic")
-
-
-def sources():
-    return {"mode_defaults": "SKILL.md", "rows": "references/motion.md §1",
-            "curves": "references/motion.md §4"}
