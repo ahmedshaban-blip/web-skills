@@ -23,6 +23,9 @@
 :root[data-theme="light"]{
   --bg:#F6F5F1; --panel:#FFFFFF; --panel-2:#F0EFEA; --line:#DCDAD2;
   --ink:#141715; --muted:#6B716D; --chip:#EFEEE8;
+  /* the chrome's accent, dark enough to read on paper; the frames keep the
+     project's own accent, which is set inline on each frame */
+  --accent:#3F6B0C; --accent-ink:#FFFFFF;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
