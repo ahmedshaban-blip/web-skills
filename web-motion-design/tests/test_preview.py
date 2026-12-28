@@ -44,8 +44,8 @@ def problems_of(spec):
 class SpecValidation(unittest.TestCase):
     def test_the_example_is_valid(self):
         spec = normalize_or_fail(SPEC)
-        self.assertEqual(len(spec["proposals"]), 11)
-        self.assertEqual(len(spec["groups"]), 6)
+        self.assertEqual(len(spec["proposals"]), 12)
+        self.assertEqual(len(spec["groups"]), 7)
 
     def test_a_missing_page_names_the_field(self):
         problems = problems_of({"proposals": SPEC["proposals"]})
@@ -201,8 +201,8 @@ class Page(unittest.TestCase):
     def test_every_card_has_a_checkbox_and_three_modes(self):
         self.assertEqual(self.page.count('data-act="choose"'), len(self.spec["proposals"]))
         for mode in ("calm", "medium", "bold"):
-            self.assertEqual(self.page.count('class="panel" data-mode="%s"' % mode), 11)
-            self.assertEqual(self.page.count('data-mode="%s" aria-pressed' % mode), 11)
+            self.assertEqual(self.page.count('class="panel" data-mode="%s"' % mode), 12)
+            self.assertEqual(self.page.count('data-mode="%s" aria-pressed' % mode), 12)
 
     def test_a_card_carries_its_chosen_state_in_the_card(self):
         self.assertIn('data-chosen="false"', self.page)
@@ -270,24 +270,32 @@ class CopyText(unittest.TestCase):
 
     def test_nothing_chosen(self):
         text = selection.selection_text(self.spec, set(), {}, "dark")
-        self.assertIn("0 of 11 chosen", text)
-        self.assertIn("Left out: 11 of 11", text)
+        self.assertIn("0 of 12 chosen", text)
+        self.assertIn("Left out: 12 of 12", text)
         self.assertNotIn("Navigation", text)
 
     def test_two_chosen_in_two_groups_with_their_own_modes(self):
         chosen = {"rows-stagger", "dialog-open"}
         modes = {"rows-stagger": "bold", "dialog-open": "calm"}
         text = selection.selection_text(self.spec, chosen, modes, "light")
-        self.assertIn("Default mode: medium | Theme: light | 2 of 11 chosen", text)
+        self.assertIn("Default mode: medium | Theme: light | 2 of 12 chosen", text)
         self.assertIn("Lists\n- 03 Three invoices arrive in order [list-item-enter] - Bold, 700 ms", text)
         self.assertIn("Overlays\n- 05 The invoice opens as a dialog [modal-dialog] - Calm, 420 ms", text)
-        self.assertIn("Left out: 9 of 11", text)
+        self.assertIn("Left out: 10 of 12", text)
 
     def test_all_chosen(self):
         chosen = {prop["id"] for prop in self.spec["proposals"]}
         text = selection.selection_text(self.spec, chosen, {}, "dark")
-        self.assertIn("All 11 chosen", text)
+        self.assertIn("All 12 chosen", text)
         self.assertNotIn("Left out", text)
+
+    def test_a_flip_line_carries_its_degrees(self):
+        text = selection.selection_text(self.spec, {"detail-card-turn"},
+                                        {"detail-card-turn": "bold"}, "dark")
+        self.assertIn("[3d-flip-turn] - Bold, 1100 ms, 11 degrees", text)
+        calm = selection.selection_text(self.spec, {"detail-card-turn"},
+                                        {"detail-card-turn": "calm"}, "dark")
+        self.assertIn("[3d-flip-turn] - Calm, 700 ms, 4 degrees", calm)
 
     def test_a_row_the_skill_does_not_time_reads_as_not_timed(self):
         text = selection.selection_text(self.spec, {"header-state"}, {}, "dark")

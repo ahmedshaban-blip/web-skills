@@ -21,7 +21,7 @@ Durations below are for the **mode** the page was designed in. Take them from th
 | **Popover / menu / tooltip** | Popover API or a portal, `transform-origin` at the trigger edge | 140 ms fade | 200 ms fade + scale 0.96→1 from the anchor | 260 ms fade + scale 0.94→1 + 4px shift, ease-out back on small elements only |
 | **Expand / collapse** | `grid-template-rows: 0fr → 1fr`, or FLIP; `interpolate-size` only behind a feature check | 140 ms ease-in-out, content fades in the last 40% | 200 ms ease-in-out, content fade 80 ms after start | 260 ms ease-out quint, content fade + 4px rise after 60 ms |
 | **Accordion / disclosure** | Same as expand, plus a chevron `rotate` | 140 ms | 200 ms | 260 ms |
-| **Hover / press** | `transition` on transform and colour; `@media (hover: hover)` for hover only | 120 ms colour only, 2px lift | 160 ms scale 0.98 + colour, 3px lift, 3px nudge | 260 ms scale 0.65 + colour, 5px lift, 6px nudge |
+| **Hover / press** | `transition` on transform and colour; `@media (hover: hover)` for hover only | 120 ms colour only, 2px lift | 160 ms scale 0.98 + colour, 3px lift, 3px nudge | 260 ms scale 0.95 + colour, 5px lift, 6px nudge |
 | **Toggle, chip, tab, selected row** | `transition` on colour, transform and `box-shadow` | 120 ms colour only | 180 ms colour + thumb slide | 240 ms thumb slide with 1.03 overshoot on the thumb only |
 | **Loading (indeterminate)** | `@keyframes` loop, or a static bar under reduced motion | Static bar, or a 1200 ms pulse between two neutral tints | 1400 ms shimmer sweep, or a spinner | 1100 ms shimmer + 40 ms staggered skeleton rows |
 | **Skeleton → content** | Cross-fade the two layers, one `opacity` transition | 150 ms fade | 220 ms cross-fade | 300 ms fade + 8px rise, 40 ms stagger |
@@ -29,6 +29,7 @@ Durations below are for the **mode** the page was designed in. Take them from th
 | **Error** | `@keyframes` shake on `translate` | 150 ms colour flash only | 180 ms, 3 × 4px shake, ease-in-out | 260 ms, 3 × 8px shake, banner slides 12px |
 | **Number or value change** | Keyed span cross-fade, or a rAF tween | 120 ms cross-fade | 180 ms fade + 12px slide | 240 ms fade + 12px slide, direction follows the sign |
 | **Shared element** | `view-transition-name` on both ends | 390 ms, fade through | 520 ms, fade through | 650 ms, with parallax inside the transition |
+| **3D flip / turn** | `rotateY` on the wrapper with `transform-style: preserve-3d`, `backface-visibility: hidden` on both faces and `perspective` on the parent | 700 ms, 4 degree turn | 950 ms, 6 degree turn | 1100 ms, 11 degree turn |
 | **Scroll reveal** | IntersectionObserver adds a class; CSS does the transition | 240 ms fade + 20px rise, once, max 4 per view | 320 ms fade + 26px rise, once, max 5 per view | 550 ms fade + 36px rise, 65 ms stagger |
 | **Scroll-linked (header)** | `animation-timeline: scroll()` behind a feature check, or an IntersectionObserver sentinel | Header sticks, no parallax | 200 ms lag, title fades out over 60px of scroll | Parallax factor 0.3, title fades + 4px rise |
 | **Drag release / snap** | Pointer events + WAAPI spring approximation, or the project's library | Snap 200 ms ease-out; dismiss threshold 0.35 | Snap 260 ms ease-out; threshold 0.35 or velocity 0.5 px/ms | Snap 390 ms spring; threshold 0.30 or velocity 0.5 px/ms |
@@ -168,7 +169,7 @@ One place, three mode sets, so a page never hardcodes a duration. These are CSS 
   --motion-stagger: 65ms;  --motion-max-staggered: 6;
   --motion-hero: 650ms;    --motion-parallax: 0.3;
   --motion-reveal: 550ms;  --motion-turn: 11deg;
-  --motion-hover: 260ms;   --motion-press: 260ms;  --motion-press-scale: 0.65;
+  --motion-hover: 260ms;   --motion-press: 260ms;  --motion-press-scale: 0.95;
   --motion-nudge: 6px;     --motion-lift: 5px;     --motion-release: 390ms;
   --motion-pop: 350ms;     --motion-pop-scale: 1.1;
   --ease-in: var(--ease-out-quint); --ease-out: var(--ease-in-cubic);

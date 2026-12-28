@@ -27,6 +27,7 @@ STAGGER_RES = (
 )
 STAGGER_MAX_RE = re.compile(r"max\s*(\d+)", re.I)
 POP_RE = re.compile(r"pop[^;]*?→\s*([\d.]+)")
+ANGLE_RE = re.compile(r"([\d.]+)\s*(?:°|degrees?)", re.I)
 
 
 def _first(patterns, text):
@@ -59,6 +60,7 @@ def parse(cell, mode, defaults, curve_table):
         overshoot = pop.group(1) if pop else None
     stagger = _first(STAGGER_RES, phrase)
     stagger_max = STAGGER_MAX_RE.search(phrase)
+    angle = ANGLE_RE.search(phrase)
     name = easing_name(phrase, defaults["easing"])
     out = {
         "phrase": phrase,
@@ -68,6 +70,7 @@ def parse(cell, mode, defaults, curve_table):
         "distance": float(distance.group(1)) if distance else None,
         "scale": float(scale.group(1)) if scale else None,
         "overshoot": float(overshoot) if overshoot else None,
+        "angle": float(angle.group(1)) if angle else None,
         "stagger": int(stagger) if stagger else 0,
         "staggerMax": int(stagger_max.group(1)) if stagger_max else defaults["staggerMax"],
         "easing": name,

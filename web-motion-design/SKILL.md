@@ -69,7 +69,7 @@ Wait for the user's pick, or use their default if they already stated one, befor
 | Turn (3D flip) | 4 degrees | 6 degrees | 11 degrees |
 | Hover | 120 ms | 160 ms | 260 ms |
 | Press | 120 ms | 160 ms | 260 ms |
-| Press scale | 0.99 | 0.98 | 0.65 |
+| Press scale | 0.99 | 0.98 | 0.95 |
 | Nudge | 2px | 3px | 6px |
 | Lift | 2px | 3px | 5px |
 | Release (drag settle) | 200 ms | 260 ms | 390 ms |
@@ -79,8 +79,6 @@ Wait for the user's pick, or use their default if they already stated one, befor
 | Total enter sequence | ≤ 700 ms | ≤ 1000 ms | ≤ 1200 ms |
 
 **Calm is three quarters of Medium**, rounded to a step you can read: a duration to the nearest 5 ms, a distance to the nearest 1 px, a scale to two decimals, an angle to the nearest degree. Decide a value once, in the Medium column, and Calm follows from it, so the two modes never sit far apart. Where three quarters would land somewhere useless (press scale 0.98 would give 0.74, which reads as a broken control), the table states the number to use and that number wins.
-
-Bold's press scale of 0.65 is carried here and nowhere else, because it is being confirmed: if it turns out to be 0.95, this row is the only line to change.
 
 Default to **medium** when unsure. Calm suits dense, reading- and data-heavy pages, settings, and anything a professional uses all day. Bold suits onboarding, empty states, completion and celebration, at most once per flow.
 

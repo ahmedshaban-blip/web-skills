@@ -33,6 +33,8 @@ def rows(motion, targets):
     movement = _movement(motion)
     if movement:
         out.append(("Travel", movement))
+    if motion.get("angle") is not None:
+        out.append(("Turn", "<b>%g degrees</b> on rotateY, back to 0" % motion["angle"]))
     if motion.get("scale") is not None:
         out.append(("Scale", "%g to 1" % motion["scale"]))
     if motion["stagger"] and targets > 1:

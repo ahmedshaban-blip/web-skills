@@ -10,6 +10,8 @@ def card_label(index, prop, motion):
     """How one chosen proposal reads in the pasted text."""
     if motion.get("drawable") or motion.get("overridden"):
         timing = "%s, %d ms" % (motion["mode"].capitalize(), motion["duration"] or 0)
+        if motion.get("angle") is not None:
+            timing += ", %g degrees" % motion["angle"]
     else:
         timing = "%s, not timed" % motion["mode"].capitalize()
     return "%02d %s [%s] - %s" % (index, prop["name"], prop["row"] or prop["id"], timing)

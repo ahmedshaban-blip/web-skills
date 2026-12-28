@@ -25,6 +25,7 @@ def payload(spec):
                 "from": motion.get("from") or {}, "to": motion.get("to") or {},
                 "easing": motion.get("easing_css"),
                 "distance": motion.get("distance"),
+                "angle": motion.get("angle"),
                 "overshoot": motion.get("overshoot"),
                 "drawable": bool(motion.get("drawable") or motion.get("overridden")),
                 "exit": (motion.get("exit") or {}).get("duration"),

@@ -1,6 +1,6 @@
 {
   "title": "Ledger - invoices, in motion",
-  "summary": "Eleven proposed motions for one invoices page, in six groups. Every number on a card is read from the skill's own tables (SKILL.md for the mode, references/motion.md for the row), never typed into the preview.",
+  "summary": "Twelve proposed motions for one invoices page, in seven groups. Every number on a card is read from the skill's own tables (SKILL.md for the mode, references/motion.md for the row), never typed into the preview.",
   "page": {
     "name": "Ledger · Invoices",
     "job": "See what is outstanding and chase it",
@@ -181,6 +181,11 @@
     {
       "id": "scroll",
       "name": "Scroll",
+      "order": 7
+    },
+    {
+      "id": "reveals",
+      "name": "Reveals",
       "order": 6
     }
   ],
@@ -290,6 +295,17 @@
         "stat"
       ],
       "why": "A value that arrives from the server cross-fades in the direction of the change, so the eye reads the sign."
+    },
+    {
+      "id": "detail-card-turn",
+      "name": "The detail card turns to face you",
+      "group": "reveals",
+      "row": "3d-flip-turn",
+      "mode": "medium",
+      "targets": [
+        "card"
+      ],
+      "why": "A small turn on Y tells the eye the card arrived from behind the page. The angle and the timing are the mode's own, so Bold turns further without a second rule."
     },
     {
       "id": "section-reveal",

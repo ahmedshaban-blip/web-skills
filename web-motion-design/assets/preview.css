@@ -213,10 +213,14 @@ main{max-width:1440px;margin:0 auto;padding:8px 28px 60px}
   transition-duration:calc(var(--dur-enter,0ms) * var(--speed));
   transition-timing-function:var(--ease-curve,ease-out);
   transition-delay:calc(var(--i,0) * var(--stagger,0ms) * var(--speed))}
+.stage [data-mid]{backface-visibility:hidden;transform-style:preserve-3d}
+.screen{perspective:1200px}
 .stage [data-mid].from{opacity:var(--from-opacity,1);
-  transform:translate3d(var(--from-x,0px),var(--from-y,0px),0) scale(var(--from-scale,1))}
+  transform:translate3d(var(--from-x,0px),var(--from-y,0px),0) scale(var(--from-scale,1))
+  rotateY(var(--from-rotate,0deg))}
 .stage [data-mid].to{opacity:var(--to-opacity,1);
-  transform:translate3d(var(--to-x,0px),var(--to-y,0px),0) scale(var(--to-scale,1))}
+  transform:translate3d(var(--to-x,0px),var(--to-y,0px),0) scale(var(--to-scale,1))
+  rotateY(var(--to-rotate,0deg))}
 .stage.snap [data-mid]{transition-duration:0s}
 .stage.exiting [data-mid]{transition-duration:calc(var(--dur-exit,0ms) * var(--speed))}
 

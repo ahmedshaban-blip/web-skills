@@ -29,6 +29,7 @@ SHAPES = {
     "error": ("anim:shake", "transform"),
     "number-or-value-change": ("crossfade", "opacity"),
     "shared-element": ("fade-scale", "opacity, transform"),
+    "3d-flip-turn": ("flip", "transform"),
     "scroll-reveal": ("fade-rise", "opacity, transform"),
     "scroll-linked-header": ("fade", "opacity"),
     "drag-release-snap": ("snap", "transform"),
@@ -99,6 +100,9 @@ def _state(shape, numbers):
         return {"x": distance}, {"x": 0.0}
     if shape == "snap":
         return {"x": max(distance, 24.0)}, {"x": 0.0}
+    if shape == "flip":
+        return {"rotateY": numbers["angle"] if numbers["angle"] is not None else 6.0}, \
+               {"rotateY": 0.0}
     return {"opacity": 0.0}, {"opacity": 1.0}
 
 
@@ -127,6 +131,7 @@ def resolve(row_id, mode, targets=1):
         "duration": numbers["duration"],
         "exit": numbers["exit"],
         "distance": numbers["distance"],
+        "angle": numbers["angle"],
         "scale": numbers["scale"],
         "stagger": numbers["stagger"],
         "staggerMax": numbers["staggerMax"],

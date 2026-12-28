@@ -50,6 +50,9 @@
         var m = p.modes[mode] || {};
         var timing = m.drawable ? cap(mode) + ", " + (m.duration || 0) + " ms"
           : cap(mode) + ", not timed";
+        if (m.drawable && m.angle !== null && m.angle !== undefined) {
+          timing += ", " + m.angle + " degrees";
+        }
         out.push("- " + pad2(item.index) + " " + p.name + " [" + (p.row || p.id) + "] - " + timing);
       }
       out.push("");
@@ -105,6 +108,8 @@
     style.setProperty("--to-x", num(to.x, 0) + "px");
     style.setProperty("--to-y", num(to.y, 0) + "px");
     style.setProperty("--to-scale", num(to.scale, 1));
+    style.setProperty("--from-rotate", num(from.rotateY, 0) + "deg");
+    style.setProperty("--to-rotate", num(to.rotateY, 0) + "deg");
     style.setProperty("--dist", num(m.distance, 4) + "px");
     style.setProperty("--pop", num(m.overshoot, 1.08));
   }
