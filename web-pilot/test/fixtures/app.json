@@ -1,0 +1,369 @@
+{
+ "url": "http://app.test",
+ "start": "login",
+ "screens": {
+  "login": {
+   "path": "/",
+   "title": "Demo App",
+   "elements": [
+    {
+     "kind": "text",
+     "tag": "h1",
+     "role": "heading",
+     "name": "Sign in",
+     "level": 1,
+     "x": 16,
+     "y": 16,
+     "w": 120,
+     "h": 40,
+     "in_view": true
+    },
+    {
+     "kind": "control",
+     "tag": "input",
+     "role": "input",
+     "type": "email",
+     "name": "Email",
+     "id": "email",
+     "value": "",
+     "x": 16,
+     "y": 64,
+     "w": 240,
+     "h": 32,
+     "in_view": true,
+     "disabled": false
+    },
+    {
+     "kind": "control",
+     "tag": "input",
+     "role": "input",
+     "type": "password",
+     "name": "Password",
+     "id": "pw",
+     "value": "",
+     "x": 16,
+     "y": 104,
+     "w": 240,
+     "h": 32,
+     "in_view": true,
+     "disabled": false
+    },
+    {
+     "kind": "control",
+     "tag": "button",
+     "role": "button",
+     "name": "Sign in",
+     "testid": "submit",
+     "x": 16,
+     "y": 144,
+     "w": 100,
+     "h": 32,
+     "in_view": true,
+     "disabled": false
+    },
+    {
+     "kind": "control",
+     "tag": "a",
+     "role": "link",
+     "name": "Settings",
+     "x": 16,
+     "y": 184,
+     "w": 60,
+     "h": 20,
+     "in_view": true,
+     "disabled": false
+    },
+    {
+     "kind": "control",
+     "tag": "a",
+     "role": "link",
+     "name": "Help",
+     "x": 96,
+     "y": 184,
+     "w": 40,
+     "h": 20,
+     "in_view": true,
+     "disabled": false
+    },
+    {
+     "kind": "control",
+     "tag": "button",
+     "role": "button",
+     "name": "Delete account",
+     "testid": "del",
+     "x": 16,
+     "y": 224,
+     "w": 140,
+     "h": 32,
+     "in_view": true,
+     "disabled": true
+    },
+    {
+     "kind": "control",
+     "tag": "button",
+     "role": "button",
+     "name": "Old banner",
+     "testid": "far",
+     "x": 16,
+     "y": 2400,
+     "w": 140,
+     "h": 32,
+     "in_view": false,
+     "disabled": false
+    }
+   ],
+   "click": {
+    "submit": "welcome"
+   }
+  },
+  "welcome": {
+   "path": "/welcome",
+   "title": "Welcome",
+   "elements": [
+    {
+     "kind": "text",
+     "tag": "h1",
+     "role": "heading",
+     "name": "Welcome",
+     "level": 1,
+     "x": 16,
+     "y": 16,
+     "w": 140,
+     "h": 40,
+     "in_view": true
+    },
+    {
+     "kind": "control",
+     "tag": "p",
+     "role": "status",
+     "name": "You are in",
+     "id": "status",
+     "x": 16,
+     "y": 64,
+     "w": 200,
+     "h": 20,
+     "in_view": true,
+     "disabled": false
+    },
+    {
+     "kind": "control",
+     "tag": "button",
+     "role": "button",
+     "name": "Open settings",
+     "testid": "open",
+     "x": 16,
+     "y": 96,
+     "w": 140,
+     "h": 32,
+     "in_view": true,
+     "disabled": false
+    },
+    {
+     "kind": "control",
+     "tag": "a",
+     "role": "link",
+     "name": "Sign out",
+     "x": 16,
+     "y": 136,
+     "w": 70,
+     "h": 20,
+     "in_view": true,
+     "disabled": false
+    }
+   ],
+   "click": {
+    "open": "settings"
+   }
+  },
+  "settings": {
+   "path": "/settings",
+   "title": "Settings",
+   "elements": [
+    {
+     "kind": "text",
+     "tag": "h1",
+     "role": "heading",
+     "name": "Settings",
+     "level": 1,
+     "x": 16,
+     "y": 16,
+     "w": 120,
+     "h": 40,
+     "in_view": true
+    },
+    {
+     "kind": "control",
+     "tag": "button",
+     "role": "button",
+     "name": "Save",
+     "testid": "save",
+     "x": 16,
+     "y": 64,
+     "w": 80,
+     "h": 32,
+     "in_view": true,
+     "disabled": false
+    },
+    {
+     "kind": "control",
+     "tag": "p",
+     "role": "status",
+     "name": "Idle",
+     "id": "s",
+     "x": 16,
+     "y": 104,
+     "w": 80,
+     "h": 20,
+     "in_view": true,
+     "disabled": false
+    }
+   ],
+   "click": {
+    "save": "saved"
+   }
+  },
+  "saved": {
+   "path": "/settings",
+   "title": "Settings",
+   "elements": [
+    {
+     "kind": "text",
+     "tag": "h1",
+     "role": "heading",
+     "name": "Settings",
+     "level": 1,
+     "x": 16,
+     "y": 16,
+     "w": 120,
+     "h": 40,
+     "in_view": true
+    },
+    {
+     "kind": "control",
+     "tag": "button",
+     "role": "button",
+     "name": "Save",
+     "testid": "save",
+     "x": 16,
+     "y": 64,
+     "w": 80,
+     "h": 32,
+     "in_view": true,
+     "disabled": false
+    },
+    {
+     "kind": "control",
+     "tag": "p",
+     "role": "status",
+     "name": "Saved",
+     "id": "s",
+     "x": 16,
+     "y": 104,
+     "w": 80,
+     "h": 20,
+     "in_view": true,
+     "disabled": false
+    }
+   ],
+   "click": {
+    "save": "saved"
+   }
+  },
+  "board": {
+   "path": "/board",
+   "title": "Board",
+   "elements": [
+    {
+     "kind": "text",
+     "tag": "h1",
+     "role": "heading",
+     "name": "Board",
+     "level": 1,
+     "x": 16,
+     "y": 16,
+     "w": 100,
+     "h": 40,
+     "in_view": true
+    },
+    {
+     "kind": "control",
+     "tag": "button",
+     "role": "button",
+     "name": "Remove",
+     "testid": "rm-1",
+     "x": 16,
+     "y": 64,
+     "w": 90,
+     "h": 32,
+     "in_view": true,
+     "disabled": false
+    },
+    {
+     "kind": "control",
+     "tag": "button",
+     "role": "button",
+     "name": "Remove",
+     "testid": "rm-2",
+     "x": 16,
+     "y": 104,
+     "w": 90,
+     "h": 32,
+     "in_view": true,
+     "disabled": false
+    },
+    {
+     "kind": "control",
+     "tag": "a",
+     "role": "link",
+     "name": "Settings",
+     "x": 16,
+     "y": 144,
+     "w": 60,
+     "h": 20,
+     "in_view": true,
+     "disabled": false
+    },
+    {
+     "kind": "control",
+     "tag": "a",
+     "role": "link",
+     "name": "Help",
+     "x": 96,
+     "y": 144,
+     "w": 40,
+     "h": 20,
+     "in_view": true,
+     "disabled": false
+    },
+    {
+     "kind": "control",
+     "tag": "a",
+     "role": "link",
+     "name": "Edit",
+     "x": 16,
+     "y": 184,
+     "w": 40,
+     "h": 20,
+     "in_view": true,
+     "disabled": false
+    },
+    {
+     "kind": "control",
+     "tag": "a",
+     "role": "link",
+     "name": "Edit",
+     "x": 66,
+     "y": 184,
+     "w": 40,
+     "h": 20,
+     "in_view": true,
+     "disabled": false
+    }
+   ],
+   "click": {
+    "rm-1": "board",
+    "rm-2": "board"
+   }
+  }
+ }
+}

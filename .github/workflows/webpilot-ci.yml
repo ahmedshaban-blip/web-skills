@@ -1,0 +1,63 @@
+name: webpilot
+
+# The driving loop for web-pilot: the CLI, the refs and the diff, the recording
+# and the generated Playwright test. No browser and no dev server: the fake
+# bridge in test/ speaks the same protocol as scripts/wp_bridge.mjs.
+
+on:
+  push:
+    paths:
+      - "web-pilot/**"
+      - ".github/workflows/webpilot-ci.yml"
+  pull_request:
+    paths:
+      - "web-pilot/**"
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: py${{ matrix.python }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04]
+        python: ["3.9", "3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: The suite
+        working-directory: web-pilot
+        run: python -m unittest discover -s test -v
+      - name: The CLI answers
+        working-directory: web-pilot
+        run: |
+          ./wp --version
+          ./wp --help
+          ./wp-install.sh --check || true
+
+  end-to-end:
+    name: a flow recorded, generated and replayed
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Drive the fake app through the real CLI
+        working-directory: web-pilot
+        run: |
+          export WP_STATE="$RUNNER_TEMP/state.json"
+          export WP_BRIDGE="python3 $PWD/test/fake_bridge.py"
+          export FAKE_PAGE="$PWD/test/fixtures/app.json"
+          ./wp use http://app.test
+          ./wp snap | tee /tmp/snap.txt
+          grep -q '#4 button "Sign in" testid=submit' /tmp/snap.txt
+          ./wp test record login --success "You are in"
+          ./wp click '#4'
+          ./wp test stop
+          ./wp test gen login --dir "$RUNNER_TEMP/tests" --dry-run | grep -q "getByTestId('submit').click()"
+          ./wp test replay login
+          ./wp stop
