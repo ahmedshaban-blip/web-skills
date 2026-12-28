@@ -42,6 +42,7 @@ That staging folder also holds older drafts of skills that already exist at the 
 - [`vercel-react-best-practices`](#vercel-react-best-practices) - React and Next.js performance optimization guidelines from Vercel Engineering. This skill should be used when writing, r...
 - [`web-hillclimb`](#web-hillclimb) - Improve one web page or UI flow in reversible rounds using Playwright Chromium screenshots, independent screenshot revie...
 - [`web-pilot`](#web-pilot) - Drive a running web app from the shell with the fewest tokens: the page as numbered lines, one command per action, and only what changed...
+- [`web-motion-design`](#web-motion-design) - Design and build distinctive web screens with deliberate motion in three modes (calm, medium, bold), picking the right tool per motion and refusing jank, layout shift and motion that ignores prefers-reduced-motion...
 - [`web-performance-optimization`](#web-performance-optimization) - Optimize website and web application performance including loading speed, Core Web Vitals, bundle size, caching strategi...
 - [`web-security-testing`](#web-security-testing) - Perform defensive security testing and static analysis for web applications, including environment variables, database s...
 - [`web-ui-screenshot`](#web-ui-screenshot) - Rebuild a web screen in React, Next.js or plain HTML/CSS/JS from a reference screenshot or a live page, by measuring it ...
@@ -140,6 +141,15 @@ Drive a running web app from the shell with the fewest tokens: the page as numbe
 - **Invoke:** commands `wp use <url>`; `wp setup --dev CMD --url URL`; `wp snap`; `wp click #3`; `wp type #4 "..."`; `wp run "click #3; type #4 hi"`; `wp test init|record|stop|gen|run|replay`
 - **Requires:** Python 3.9+, Node.js 18+, and Playwright plus Chromium in the project (`npm install -D playwright && npx playwright install chromium`). The dev-server command and URL are asked for, never guessed.
 - **Limits:** one tab, one origin, the top document: iframes, closed shadow DOM, `<canvas>` and native browser dialogs are outside the snapshot. The snapshot lists what you can act on plus headings and live messages, not the page's content.
+- **Standalone:** yes, nothing else in this repo has to be installed for it to work.
+
+### `web-motion-design`
+
+Design and build distinctive web screens with deliberate motion, in three intensity modes (calm, medium, bold), for React, Next.js and plain HTML/CSS/JS. Reads the project's tokens and existing animation setup first, asks at most five questions when something is missing, and picks the right tool for each motion: CSS transitions, keyframes, View Transitions, the Web Animations API, Framer Motion, or GSAP when the project already uses it.
+
+- **Invoke:** `python3 scripts/motion_audit.py src app --strict` for the pre-delivery motion audit; otherwise picked up from its description when the task matches.
+- **Requires:** nothing beyond a coding agent that reads `SKILL.md`. Python 3.9+ for the audit script, which has no dependencies.
+- **Limits:** it does not invent a design system: a missing token is asked for, once, not guessed. It never ships motion that ignores `prefers-reduced-motion`, animates layout properties, or uses `transition: all`.
 - **Standalone:** yes, nothing else in this repo has to be installed for it to work.
 
 ### `web-performance-optimization`
