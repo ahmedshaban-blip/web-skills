@@ -19,6 +19,7 @@ Keep the folder name. Several skills resolve files relative to their own directo
 Carried over from the source repo and pointed at the same paths, which are still at the repo root here:
 
 - `.github/workflows/webuispec-ci.yml` - runs the `web-ui-screenshot` measuring pipeline and its diff proof on Python 3.9-3.12
+- `.github/workflows/webpilot-ci.yml` - runs the `web-pilot` suite on Python 3.9-3.12, plus one end-to-end job that records a flow, generates a Playwright test and replays it against the fake bridge
 
 ## Where these skills came from
 
@@ -40,6 +41,7 @@ That staging folder also holds older drafts of skills that already exist at the 
 - [`react-web-app-audit`](#react-web-app-audit) - Audits React web apps for correctness, security, accessibility, performance, testing, SEO, and release readiness. Use wh...
 - [`vercel-react-best-practices`](#vercel-react-best-practices) - React and Next.js performance optimization guidelines from Vercel Engineering. This skill should be used when writing, r...
 - [`web-hillclimb`](#web-hillclimb) - Improve one web page or UI flow in reversible rounds using Playwright Chromium screenshots, independent screenshot revie...
+- [`web-pilot`](#web-pilot) - Drive a running web app from the shell with the fewest tokens: the page as numbered lines, one command per action, and only what changed...
 - [`web-performance-optimization`](#web-performance-optimization) - Optimize website and web application performance including loading speed, Core Web Vitals, bundle size, caching strategi...
 - [`web-security-testing`](#web-security-testing) - Perform defensive security testing and static analysis for web applications, including environment variables, database s...
 - [`web-ui-screenshot`](#web-ui-screenshot) - Rebuild a web screen in React, Next.js or plain HTML/CSS/JS from a reference screenshot or a live page, by measuring it ...
@@ -129,6 +131,15 @@ Improve one web page or UI flow in reversible rounds using Playwright Chromium s
 
 - **Invoke:** commands `hc lint [--path src] [--strict]`; `hc discover [--url URL] [--limit 25]`; `hc state list | add | remove | clear`; `hc start`; `hc start --strict-delta | --all-states`
 - **Requires:** Before changing files, establish together: The URL/route, page and states to review (empty, loading, error, RTL if supported, plus any Modals, Drawers, Dropdowns, or Tabs inside the page), exclusions, and the user's complaint. Target viewports: defaults are... The review chat must be fresh for every pass, receive images and prompt only, and never receive source code, diffs, round numbers, or hints. Confirm captures contain no private or production data. Run the site's existing dev server yourself (`npm run dev`, `next dev`, `vite`, etc.). In the web project install Playwright and Chromium once: Python 3.9+ and Node.js 18+ are required. Pillow is optional (recommended for downscaling, 2-color diff heatmaps, and percent-changed calculation).
+- **Standalone:** yes, nothing else in this repo has to be installed for it to work.
+
+### `web-pilot`
+
+Drive a running web app from the shell with the fewest tokens: the page as numbered lines, one line per control, and a diff after every action. `wp` reads the DOM and the accessibility names, so React, Next.js, Vue, Svelte and plain HTML/CSS/JS behave the same, and it can record a flow and generate a Playwright test from it.
+
+- **Invoke:** commands `wp use <url>`; `wp setup --dev CMD --url URL`; `wp snap`; `wp click #3`; `wp type #4 "..."`; `wp run "click #3; type #4 hi"`; `wp test init|record|stop|gen|run|replay`
+- **Requires:** Python 3.9+, Node.js 18+, and Playwright plus Chromium in the project (`npm install -D playwright && npx playwright install chromium`). The dev-server command and URL are asked for, never guessed.
+- **Limits:** one tab, one origin, the top document: iframes, closed shadow DOM, `<canvas>` and native browser dialogs are outside the snapshot. The snapshot lists what you can act on plus headings and live messages, not the page's content.
 - **Standalone:** yes, nothing else in this repo has to be installed for it to work.
 
 ### `web-performance-optimization`
