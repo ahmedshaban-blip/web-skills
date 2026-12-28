@@ -1,0 +1,12 @@
+:root {
+  --motion-enter: 600ms;
+  --motion-distance: 16px;
+  --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
+}
+.card {
+  transition: transform var(--motion-enter) var(--ease-out), opacity var(--motion-enter) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-enter: 1ms; }
+  html { scroll-behavior: auto; }
+}
