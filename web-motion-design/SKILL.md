@@ -40,9 +40,9 @@ Do not use it for pure logic, data or infrastructure work.
 
 | الاختيار | الإحساس العام | مدة الدخول / الخروج | وضوح الحركة (المسافة / الحجم) | متى تختاره؟ |
 |---|---|---|---|---|
-| **سريع (Fast)** | خفيف وملحوظ: سريع بدون أن يختفي عن العين | ~220–280ms / 200ms | حركة خفيفة وواضحة (8px، scale 0.96) | صفحات استخدام يومي متكرر (إعدادات، قوائم، فورمز) |
-| **متوسط (Medium)** | متوازن وواضح: افتراضي احترافي تُشاهَد فيه الحركة بوضوح | ~550–700ms / 400ms | حركة واضحة ومتزنة (16px، scale 0.92) | معظم الصفحات (الرئيسية، التفاصيل، المودالز، التنقل) |
-| **بطئ (Slow)** | درامي وواضح جدًا للعين: كل مرحلة تتشاف بوضوح | ~850–1100ms / 500ms | حركة أوضح (26px، scale 0.85) | صفحة البداية (Splash/Onboarding)، لحظات الترحيب أو الإنجاز |
+| **سريع (Fast)** | خفيف وملحوظ: سريع بدون أن يختفي عن العين | ~700ms / 375ms | حركة خفيفة وواضحة (20px، scale 0.96) | صفحات استخدام يومي متكرر (إعدادات، قوائم، فورمز) |
+| **متوسط (Medium)** | متوازن وواضح: افتراضي احترافي تُشاهَد فيه الحركة بوضوح | ~950ms / 500ms | حركة واضحة ومتزنة (26px، scale 0.92) | معظم الصفحات (الرئيسية، التفاصيل، المودالز، التنقل) |
+| **بطئ (Slow)** | درامي وواضح جدًا للعين: كل مرحلة تتشاف بوضوح | ~1100ms / 620ms | حركة أوضح (36px، scale 0.85) | صفحة البداية (Splash/Onboarding)، لحظات الترحيب أو الإنجاز |
 
 Wait for the user's pick, or use their default if they already stated one, before implementing motion.
 
@@ -61,13 +61,26 @@ Wait for the user's pick, or use their default if they already stated one, befor
 | | Calm (Fast) | Medium (default) | Bold (Slow) |
 |---|---|---|---|
 | Feel | Reserved and crisp, still visible | Product default. Confident and clearly seen | Expressive, deliberate flourish |
-| Enter / exit | 250 / 200 ms | 600 / 400 ms | 950 / 500 ms |
+| Enter / exit | 700 / 375 ms | 950 / 500 ms | 1100 / 620 ms |
 | Easing | ease-out cubic / ease-in cubic | ease-out cubic / ease-in cubic / ease-in-out cubic | ease-out quint, spring, ease-out back |
-| Travel | 8px, scale 0.96 | 16px, scale 0.92 | 26px, scale 0.85 |
-| Stagger | none | 35 ms, max 5 items | 55 ms, max 6 items |
+| Travel | 20px, scale 0.96 | 26px, scale 0.92 | 36px, scale 0.85 |
+| Stagger | 40 ms, max 5 items | 55 ms, max 5 items | 65 ms, max 6 items |
+| Reveal (scroll in) | 240 ms | 320 ms | 550 ms |
+| Turn (3D flip) | 4 degrees | 6 degrees | 11 degrees |
+| Hover | 120 ms | 160 ms | 260 ms |
+| Press | 120 ms | 160 ms | 260 ms |
+| Press scale | 0.99 | 0.98 | 0.65 |
+| Nudge | 2px | 3px | 6px |
+| Lift | 2px | 3px | 5px |
+| Release (drag settle) | 200 ms | 260 ms | 390 ms |
+| Pop (success) | 165 ms, scale 1.03 | 220 ms, scale 1.05 | 350 ms, scale 1.1 |
 | Overshoot | never | 1.01 on small controls only | 1.05, small elements only |
-| Shared element (View Transition) | no | yes, 380 ms | yes, 520 ms, with parallax |
-| Total enter sequence | ≤ 450 ms | ≤ 950 ms | ≤ 1400 ms |
+| Shared element (View Transition) | 390 ms | 520 ms | 650 ms |
+| Total enter sequence | ≤ 700 ms | ≤ 1000 ms | ≤ 1200 ms |
+
+**Calm is three quarters of Medium**, rounded to a step you can read: a duration to the nearest 5 ms, a distance to the nearest 1 px, a scale to two decimals, an angle to the nearest degree. Decide a value once, in the Medium column, and Calm follows from it, so the two modes never sit far apart. Where three quarters would land somewhere useless (press scale 0.98 would give 0.74, which reads as a broken control), the table states the number to use and that number wins.
+
+Bold's press scale of 0.65 is carried here and nowhere else, because it is being confirmed: if it turns out to be 0.95, this row is the only line to change.
 
 Default to **medium** when unsure. Calm suits dense, reading- and data-heavy pages, settings, and anything a professional uses all day. Bold suits onboarding, empty states, completion and celebration, at most once per flow.
 

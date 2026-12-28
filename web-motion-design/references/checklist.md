@@ -47,7 +47,7 @@ Run every group. Anything unchecked is either fixed or reported as a known gap, 
 - [ ] With reduced motion on, every state change still lands, and no transition is left half-finished.
 - [ ] No looping animation except an indeterminate loader, and it stops when content arrives.
 - [ ] Smooth scrolling and View Transitions are gated too.
-- [ ] Total enter sequence within 450 / 950 / 1400 ms.
+- [ ] Total enter sequence within 700 / 1000 / 1200 ms (calm / medium / bold).
 
 ## E. Performance
 

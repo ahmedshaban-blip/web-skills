@@ -120,16 +120,24 @@ class SkillNumbers(unittest.TestCase):
         self.motion_md = (ROOT / "references" / "motion.md").read_text(encoding="utf-8")
         self.skill_md = (ROOT / "SKILL.md").read_text(encoding="utf-8")
 
-    def test_the_bold_route_row_is_the_skills_950_ms(self):
+    def test_the_bold_route_row_is_the_skills_1100_ms(self):
         motion = catalogue.resolve("route-page-change", "bold", 2)
+        self.assertEqual(motion["duration"], 1100)
+        self.assertEqual(motion["exit"], 620)
+        self.assertEqual(motion["distance"], 36)
+        self.assertIn("1100 ms fade + 36px", self.motion_md)
+        self.assertIn("1100 / 620 ms", self.skill_md)
+
+    def test_the_calm_route_row_is_the_skills_700_ms(self):
+        motion = catalogue.resolve("route-page-change", "calm", 2)
+        self.assertEqual(motion["duration"], 700)
+        self.assertEqual(motion["exit"], 375)
+        self.assertEqual(motion["distance"], 20)
+
+    def test_the_medium_route_row_is_the_skills_950_ms(self):
+        motion = catalogue.resolve("route-page-change", "medium", 2)
         self.assertEqual(motion["duration"], 950)
         self.assertEqual(motion["exit"], 500)
-        self.assertEqual(motion["distance"], 26)
-        self.assertIn("950 ms fade + 26px", self.motion_md)
-        self.assertIn("950 / 500 ms", self.skill_md)
-
-    def test_the_calm_route_row_is_the_skills_250_ms(self):
-        self.assertEqual(catalogue.resolve("route-page-change", "calm")["duration"], 250)
 
     def test_every_resolved_number_appears_in_the_skill_file(self):
         for row in catalogue.row_ids():
@@ -147,10 +155,19 @@ class SkillNumbers(unittest.TestCase):
         self.assertIn("Header sticks, no parallax", motion["phrase"])
 
     def test_the_mode_caps_come_from_the_skill(self):
-        self.assertEqual(catalogue.defaults("calm")["cap"], 450)
-        self.assertEqual(catalogue.defaults("medium")["cap"], 950)
-        self.assertEqual(catalogue.defaults("bold")["cap"], 1400)
-        self.assertIn("≤ 950 ms", self.skill_md)
+        self.assertEqual(catalogue.defaults("calm")["cap"], 700)
+        self.assertEqual(catalogue.defaults("medium")["cap"], 1000)
+        self.assertEqual(catalogue.defaults("bold")["cap"], 1200)
+        self.assertIn("≤ 1000 ms", self.skill_md)
+
+    def test_the_mode_enter_exit_travel_and_stagger_are_the_skills(self):
+        for mode, enter, exit_ms, distance, stagger in (
+                ("calm", 700, 375, 20, 40), ("medium", 950, 500, 26, 55),
+                ("bold", 1100, 620, 36, 65)):
+            values = catalogue.defaults(mode)
+            self.assertEqual((values["enter"], values["exit"]), (enter, exit_ms), mode)
+            self.assertEqual(values["distance"], distance, mode)
+            self.assertEqual(values["stagger"], stagger, mode)
 
     def test_the_easing_table_is_the_skills(self):
         self.assertEqual(catalogue.defaults("medium")["easing"], "ease-out cubic")
@@ -234,7 +251,7 @@ class Page(unittest.TestCase):
         prop = self.spec["proposals"][0]
         css = css_snippet.snippet(prop, prop["modes"]["bold"])
         self.assertIn("transition-property:", css)
-        self.assertIn("transition-duration: 950ms;", css)
+        self.assertIn("transition-duration: 1100ms;", css)
         self.assertNotRegex(css, r"(?<!-)transition:\s")
         self.assertNotRegex(css, r"(?<!-)animation:\s")
 

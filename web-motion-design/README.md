@@ -164,7 +164,7 @@ It reads CSS, SCSS, HTML, JS/TS and component files, and reports: a layout prope
 
 > Use `web-motion-design` in calm mode. Design the account settings page: grouped rows, hairlines instead of cards, one accent on the selected value. Read the tokens first and ask me before inventing any colour or size.
 
-What the agent does: reads the CSS variables and the Tailwind theme, asks at most five questions if tokens are missing, uses 250 ms fades and no entrance choreography, gates everything on `prefers-reduced-motion`, and audits the result.
+What the agent does: reads the CSS variables and the Tailwind theme, asks at most five questions if tokens are missing, uses 700 ms fades and no entrance choreography, gates everything on `prefers-reduced-motion`, and audits the result.
 
 **Medium: a task list with real motion**
 
