@@ -67,7 +67,7 @@ if /i "%VERB%"=="html" (
   exit /b %ERRORLEVEL%
 )
 
-for %%V in (start finish next status logs settle lint discover state) do (
+for %%V in (start finish next status logs settle lint discover state hold) do (
   if /i "%VERB%"=="%%V" (
     %PY% "%SCRIPT%" %VERB% "%RUN%" %ARGS%
     exit /b %ERRORLEVEL%
@@ -83,10 +83,14 @@ echo.
 echo   hc discover [--url URL] [--viewport desktop] [--limit 25]  discover interactive DOM controls (0 tokens)
 echo   hc state list ^| add ^| remove ^| clear                       manage Modal / Drawer / Dropdown / Tab states
 echo   hc lint [--path src] [--strict]                            free web design lint (0 tokens), writes lint.json
-echo   hc preflight ^<web-path^> [--strict]                         0-token static web UI check
+echo   hc preflight ^<web-path^> [--strict]                         0-token static web UI check (incl. timed navigation)
+echo   hc hold [--revert]                                         list / remove the timed-navigation holds a run inserted
 echo   hc start --url http://localhost:3000 --screen "Home" --criteria "hierarchy,responsive,readability"
 echo   hc start                                                   capture viewports + states, write prompt, copy to clipboard
 echo   hc start --label final                                     final score, reusing the last kept captures
+echo   hc start --src src                                         hold a page that navigates away on its own
+echo   hc start --no-auto-hold ^| --allow-transient                stop instead of holding, or capture anyway
+echo   hc start --scroll N                                        extra viewport slices down the page
 echo   hc start --strict-delta ^| --all-states                     control delta token filter on multi-state rounds
 echo   hc finish 0 ^<reply^>                                        the baseline score
 echo   hc finish ^<round^> --compare --clip                         blind A/B verdict -^> keep or revert

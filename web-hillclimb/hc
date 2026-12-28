@@ -25,10 +25,14 @@ hc - Web UI hillclimb (framework-agnostic: React, Next.js, Vue, Svelte, vanilla)
   hc discover [--url URL] [--viewport desktop] [--limit 25]  discover interactive DOM controls (0 tokens)
   hc state list | add | remove | clear                       manage Modal / Drawer / Dropdown / Tab states
   hc lint [--path src] [--strict]                            free web design lint (0 tokens), writes lint.json
-  hc preflight <web-path> [--strict]                         0-token static web UI check
+  hc preflight <web-path> [--strict]                         0-token static web UI check (incl. timed navigation)
+  hc hold [--revert]                                         list / remove the timed-navigation holds a run inserted
   hc start --url http://localhost:3000 --screen "Home" --criteria "hierarchy,responsive,readability"
   hc start                                                   capture viewports + states, write prompt, copy to clipboard
   hc start --label final                                     final score, reusing the last kept captures
+  hc start --src src                                         hold a page that navigates away on its own
+  hc start --no-auto-hold | --allow-transient                stop instead of holding, or capture anyway
+  hc start --scroll N                                        extra viewport slices down the page
   hc start --strict-delta | --all-states                     control delta token filter on multi-state rounds
   hc finish 0 <reply>                                        the baseline score
   hc finish <round> --compare --clip                         blind A/B verdict -> keep or revert
@@ -61,7 +65,7 @@ case "$verb" in
     printf '%s\n' "$1" > "$state"
     echo "run dir: $1"
     ;;
-  start|finish|next|status|logs|settle|lint|discover|state)
+  start|finish|next|status|logs|settle|lint|discover|state|hold)
     exec "$PY" "$script" "$verb" "$RUN" "$@"
     ;;
   preflight)

@@ -7,6 +7,7 @@ Run from the skill root:
 import io
 import json
 import os
+import re
 import shutil
 import struct
 import sys
@@ -14,6 +15,7 @@ import tempfile
 import unittest
 import zlib
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -321,3 +323,408 @@ class M10SummaryHtml(Fixture):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+# ---------- M11: a page that navigates away on its own (static detection) ----------
+
+def src_file(base, rel, text):
+    path = os.path.join(base, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    return path
+
+
+def probe_pair(base, probe, base_dom, later_dom):
+    return {"base": base, "probe": probe, "base_dom": base_dom, "later_dom": later_dom}
+
+
+class TransientDetection(Fixture):
+    """The timer and the navigation usually live in different files; both ends must be named."""
+
+    def src(self):
+        return os.path.join(self.tmp, "src")
+
+    def preflight(self):
+        buf = io.StringIO()
+        with redirect_stdout(buf), redirect_stderr(io.StringIO()):
+            hc.cmd_preflight(hc.argparse.Namespace(target=self.src(), strict=False))
+        return buf.getvalue()
+
+    def test_hook_timer_links_to_page_navigation(self):
+        hook = src_file(self.src(), "hooks/useSplash.ts",
+                        "export function useSplash() {\n"
+                        "  useEffect(() => {\n"
+                        "    setTimeout(() => setDone(true), 2500);\n"
+                        "  }, []);\n"
+                        "  return done;\n"
+                        "}\n")
+        page = src_file(self.src(), "app/splash/page.tsx",
+                        "export default function Splash() {\n"
+                        "  const done = useSplash();\n"
+                        "  useEffect(() => {\n"
+                        "    if (done) router.push('/home');\n"
+                        "  }, [done]);\n"
+                        "}\n")
+        out = self.preflight()
+        self.assertIn("transient-screen", out)
+        self.assertIn(f"{hook}:3", out)      # the timer, in the hook
+        self.assertIn(f"{page}:4", out)      # the navigation, in the page
+        self.assertIn("link:", out)
+        self.assertIn("useSplash", out)
+
+    def test_auth_guard_redirect_in_one_file_is_detected(self):
+        page = src_file(self.src(), "app/dashboard/page.tsx",
+                        "export default function Dashboard() {\n"
+                        "  useEffect(() => {\n"
+                        "    setTimeout(() => {\n"
+                        "      router.replace('/login');\n"
+                        "    }, 800);\n"
+                        "  }, []);\n"
+                        "}\n")
+        out = self.preflight()
+        self.assertIn(f"{page}:4", out)
+        self.assertIn("router.replace", out)
+
+    def test_meta_refresh_in_a_static_page_is_detected(self):
+        page = src_file(self.src(), "index.html",
+                        "<html><head>\n"
+                        '<meta http-equiv="refresh" content="3;url=/home">\n'
+                        "</head><body>Splash</body></html>\n")
+        out = self.preflight()
+        self.assertIn(f"{page}:2", out)
+        self.assertIn("meta refresh", out)
+
+    def test_animation_completion_navigation_is_detected(self):
+        page = src_file(self.src(), "components/Intro.tsx",
+                        "export function Intro() {\n"
+                        "  return <motion.div onAnimationComplete={() => navigate('/home')} />;\n"
+                        "}\n")
+        out = self.preflight()
+        self.assertIn("transient-screen", out)
+        self.assertIn(f"{page}:2", out)
+        self.assertIn("animation end", out)
+
+    def test_a_timer_without_navigation_is_not_transient(self):
+        src_file(self.src(), "components/Ticker.tsx",
+                 "export function Ticker() {\n"
+                 "  setInterval(() => setCount((n) => n + 1), 1000);\n"
+                 "  return <span>{count}</span>;\n"
+                 "}\n")
+        self.assertNotIn("transient-screen", self.preflight())
+
+    def test_the_hold_guard_silences_the_linked_finding(self):
+        src_file(self.src(), "app/splash/page.tsx",
+                 "export default function Splash() {\n"
+                 "  if (typeof window !== \"undefined\" && window.__hillclimbHold) {} else router.push('/home');\n"
+                 "  setTimeout(() => router.push('/home'), 1500);\n"
+                 "}\n")
+        self.assertNotIn("transient-screen", self.preflight())
+
+
+# ---------- M12: runtime confirmation (second frame, masked hash + DOM) ----------
+
+class RuntimeConfirmation(Fixture):
+    def pair(self, base_rgb, later_rgb, base_dom, later_dom):
+        base = os.path.join(self.tmp, "base.png")
+        later = os.path.join(self.tmp, "later.png")
+        write_png(base, rgb=base_rgb, w=64, h=128)
+        write_png(later, rgb=later_rgb, w=64, h=128)
+        return probe_pair(base, later, base_dom, later_dom)
+
+    def test_a_different_page_is_flagged(self):
+        probe = self.pair((240, 240, 240), (20, 20, 20),
+                          {"sig": ["main|0,0,64x128"], "labels": ["Splash", "Loading"]},
+                          {"sig": ["main|0,0,64x128", "nav|0,0,64x40"], "labels": ["Dashboard", "Welcome", "Logout"]})
+        with mock.patch.object(hc.time, "sleep", return_value=None):
+            verdict, info = hc._runtime_transient_check(probe)
+        self.assertEqual(verdict, "different-screen")
+        self.assertLess(info["text_overlap"], 0.5)
+
+    def test_a_spinner_becoming_content_is_not_a_new_page(self):
+        probe = self.pair((240, 240, 240), (20, 20, 20),
+                          {"sig": [], "labels": None},
+                          {"sig": ["main|0,0,64x128"], "labels": ["Dashboard", "Welcome"]})
+        with mock.patch.object(hc.time, "sleep", return_value=None):
+            verdict, info = hc._runtime_transient_check(probe)
+        self.assertEqual(verdict, "same-screen-change")
+        self.assertIn("hydrating", info["reason"])
+
+    def test_a_change_inside_one_dom_tree_is_not_a_new_page(self):
+        probe = self.pair((240, 240, 240), (20, 20, 20),
+                          {"sig": ["main|0,0,64x128"], "labels": ["Dashboard"]},
+                          {"sig": ["main|0,0,64x128"], "labels": ["Dashboard", "New card"]})
+        with mock.patch.object(hc.time, "sleep", return_value=None):
+            verdict, info = hc._runtime_transient_check(probe)
+        self.assertEqual(verdict, "same-screen-change")
+        self.assertIn("DOM tree", info["reason"])
+
+    def test_a_frame_that_holds_still_is_stable(self):
+        probe = self.pair((240, 240, 240), (240, 240, 240),
+                          {"sig": ["main|0,0,64x128"], "labels": ["Dashboard"]},
+                          {"sig": ["main|0,0,64x128"], "labels": ["Dashboard"]})
+        with mock.patch.object(hc.time, "sleep", return_value=None):
+            verdict, info = hc._runtime_transient_check(probe)
+        self.assertEqual(verdict, "stable")
+
+
+# ---------- M13: the hold, its record and the revert ----------
+
+SPLASH_PAGE_TSX = """export default function Splash() {
+  const done = useSplash();
+  if (done) router.push('/home');
+}
+"""
+
+SPLASH_HOOK_TS = """export function useSplash() {
+  setTimeout(() => setDone(true), 2500);
+  return ready;
+}
+"""
+
+
+class TransientHold(Fixture):
+    def src(self):
+        return os.path.join(self.tmp, "src")
+
+    def page(self, text=SPLASH_PAGE_TSX):
+        return src_file(self.src(), "app/splash/page.tsx", text)
+
+    def hook(self, text=SPLASH_HOOK_TS):
+        return src_file(self.src(), "hooks/useSplash.ts", text)
+
+    def shot(self, rgb=(240, 240, 240)):
+        path = os.path.join(self.run, "shots", "0", "light", "desktop.png")
+        write_png(path, rgb=rgb)
+        return path
+
+    def navigated(self):
+        base = os.path.join(self.tmp, "base.png")
+        later = os.path.join(self.tmp, "later.png")
+        write_png(base, rgb=(240, 240, 240), w=64, h=128)
+        write_png(later, rgb=(20, 20, 20), w=64, h=128)
+        return probe_pair(base, later,
+                          {"sig": ["main|0,0,64x128"], "labels": ["Splash"]},
+                          {"sig": ["main|0,0,64x128", "nav|0,0,64x40"], "labels": ["Home", "Logout"]})
+
+    def test_the_gate_holds_the_page_and_the_hold_command_reverts_it(self):
+        page = self.page()
+        self.hook()
+        shot = self.shot()
+        with redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                hc._transient_gate(self.run, {}, self.src(), self.navigated(), shot_path=shot,
+                                   auto_hold=False)
+        # the destination page never stays in the run
+        self.assertFalse(os.path.exists(shot))
+        guarded = open(page, encoding="utf-8").read()
+        self.assertIn("window.__hillclimbHold", guarded)
+        self.assertIn("router.push('/home')", guarded)
+        holds = self.load("transient_hold.json")
+        self.assertEqual(len(holds), 1)
+        self.assertEqual(holds[0]["nav"][1], 3)
+        self.assertFalse(holds[0]["reverted"])
+
+        code, out = run_cli("status", self.run)
+        self.assertEqual(code, 0, out)
+        self.assertIn("cleanup: 1 transient hold", out)
+
+        code, out = run_cli("hold", self.run, "--revert")
+        self.assertEqual(code, 0, out)
+        reverted = open(page, encoding="utf-8").read()
+        self.assertEqual(reverted, SPLASH_PAGE_TSX)
+        self.assertTrue(self.load("transient_hold.json")[0]["reverted"])
+
+    def test_the_gate_stops_instead_of_capturing_when_the_callback_is_unknown(self):
+        shot = self.shot()
+        buf = io.StringIO()
+        with redirect_stderr(buf):
+            with self.assertRaises(SystemExit):
+                hc._transient_gate(self.run, {}, self.src(), self.navigated(), shot_path=shot,
+                                   auto_hold=False)
+        self.assertIn("cannot be identified", buf.getvalue())
+        self.assertFalse(self.exists("transient_hold.json"))
+
+    def test_a_guard_in_front_of_a_return_statement_is_valid_javascript(self):
+        finding = {"timer": ("a.tsx", 1, "setTimeout"), "nav": ("a.tsx", 2, "redirect"), "link": "x"}
+        guarded = hc._guarded_line('  return redirect("/login");', finding)
+        self.assertIn("process.env.HILLCLIMB_HOLD", guarded)
+        self.assertIn('return redirect("/login");', guarded)
+        self.assertTrue(guarded.startswith("  if (!("))
+
+    def test_a_meta_refresh_guard_moves_the_delay_out_of_the_run(self):
+        finding = {"timer": ("index.html", 2, "meta refresh"), "nav": ("index.html", 2, "meta refresh"),
+                   "link": "x"}
+        guarded = hc._guarded_line('<meta http-equiv="refresh" content="3;url=/home">', finding)
+        self.assertIn('content="3600;url=/home"', guarded)
+
+    def test_no_single_statement_means_no_guard(self):
+        self.assertIsNone(hc._guardable_statement(["  <Navigate to=\"/login\" />\n"], 1))
+        self.assertIsNone(hc._guardable_statement(["  if (ready) {\n"], 1))
+        self.assertIsNotNone(hc._guardable_statement(["  router.push('/home');\n"], 1))
+
+
+# ---------- M14: auto-hold loop (hold, reload, re-capture; freeze when nothing can be guarded) ----------
+
+class AutoHoldLoop(Fixture):
+    def src(self):
+        return os.path.join(self.tmp, "src")
+
+    def page(self, text=SPLASH_PAGE_TSX):
+        return src_file(self.src(), "app/splash/page.tsx", text)
+
+    def hook(self, text=SPLASH_HOOK_TS):
+        return src_file(self.src(), "hooks/useSplash.ts", text)
+
+    def test_the_loop_holds_the_page_reloads_and_recaptures(self):
+        page = self.page()
+        self.hook()
+        calls = []
+
+        def recapture():
+            calls.append(1)
+            return True, ("same-screen-change", {"reason": "the labels survived"})
+
+        session = hc._AutoHoldSession(self.run)
+        status, detail = hc._auto_hold(self.run, {"url": None}, self.src(), recapture, session=session)
+        self.assertEqual(status, "held", detail)
+        self.assertEqual(len(calls), 1)
+        guarded = open(page, encoding="utf-8").read()
+        self.assertIn("window.__hillclimbHold", guarded)
+        session.revert_all()
+        self.assertEqual(open(page, encoding="utf-8").read(), SPLASH_PAGE_TSX)
+        self.assertTrue(all(h.get("reverted") for h in self.load("transient_hold.json")))
+
+    def test_a_candidate_that_still_navigates_is_reverted_and_the_next_one_wins(self):
+        page = self.page("export default function Splash() {\n"
+                         "  const done = useSplash();\n"
+                         "  if (done) router.push('/home');\n"
+                         "  if (expired) router.replace('/login');\n"
+                         "}\n")
+        self.hook()
+        verdicts = iter(["different-screen", "same-screen-change"])
+
+        def recapture():
+            return True, (next(verdicts), {"reason": "still navigating"})
+
+        session = hc._AutoHoldSession(self.run)
+        status, detail = hc._auto_hold(self.run, {"url": None}, self.src(), recapture, session=session)
+        self.assertEqual(status, "held", detail)
+        self.assertIn("candidate 2", detail)
+        text = open(page, encoding="utf-8").read()
+        lines = text.splitlines()
+        # the losing candidate was put back exactly as it was, the winner is still in place
+        self.assertEqual(lines[2], "  if (done) router.push('/home');")
+        self.assertIn("window.__hillclimbHold", lines[3])
+        self.assertIn("router.replace('/login')", lines[3])
+        session.revert_all()
+        self.assertEqual(open(page, encoding="utf-8").read(),
+                         "export default function Splash() {\n"
+                         "  const done = useSplash();\n"
+                         "  if (done) router.push('/home');\n"
+                         "  if (expired) router.replace('/login');\n"
+                         "}\n")
+
+    def test_no_guarded_candidate_falls_back_to_freezing_the_page(self):
+        page = self.page("export default function Splash() {\n"
+                         "  const done = useSplash();\n"
+                         "  return (\n"
+                         "    <Navigate to=\"/login\" />\n"
+                         "  );\n"
+                         "}\n")
+        self.hook("export function useSplash() {\n"
+                  "  setTimeout(\n"
+                  "    () => setDone(true),\n"
+                  "    2500,\n"
+                  "  );\n"
+                  "}\n")
+        verdicts = iter(["same-screen-change"])
+
+        def recapture():
+            return True, (next(verdicts), {"reason": "held"})
+
+        status, detail = hc._auto_hold(self.run, {"url": None}, self.src(), recapture,
+                                       session=hc._AutoHoldSession(self.run))
+        self.assertEqual(status, "paused", detail)
+        self.assertIn("frozen", detail)
+        # nothing was written to the source
+        self.assertNotIn("hillclimbHold", open(page, encoding="utf-8").read())
+
+    def test_a_short_timer_is_never_raced_and_says_what_works(self):
+        page = self.page("export default function Splash() {\n"
+                         "  const done = useSplash();\n"
+                         "  if (ready) router.push('/home');\n"
+                         "}\n")
+        self.hook("export function useSplash() {\n"
+                  "  setTimeout(() => setDone(true), 900);\n"
+                  "}\n")
+
+        def recapture():
+            return True, ("different-screen", {"reason": "still navigating"})
+
+        status, detail = hc._auto_hold(self.run, {"url": None}, self.src(), recapture,
+                                       session=hc._AutoHoldSession(self.run))
+        self.assertEqual(status, "stopped")
+        self.assertIn("0.9s", detail)
+        self.assertIn("fastForward", detail)
+        self.assertIn("HILLCLIMB_HOLD=1", detail)
+
+    def test_the_page_under_review_outranks_a_neighbouring_page(self):
+        """Two pages in the scan navigate on a timer: only the one the URL points at may be edited."""
+        self.page()
+        self.hook()
+        other = src_file(self.src(), "app/login/page.tsx",
+                         "export default function Login() {\n"
+                         "  const done = useSplash();\n"
+                         "  if (done) router.push('/home');\n"
+                         "}\n")
+        index = hc._TransientIndex(hc._web_files(self.src()))
+        findings = hc._transient_findings(index)
+        ranked = hc._rank_transient_candidates(index, findings, url="http://localhost:3000/splash")
+        self.assertEqual(ranked[0]["nav"][0], os.path.join(self.src(), "app/splash/page.tsx"))
+        ranked_login = hc._rank_transient_candidates(index, findings, url="http://localhost:3000/login")
+        self.assertEqual(ranked_login[0]["nav"][0], other)
+        self.assertEqual(hc._url_hint("http://localhost:3000/splash?x=1"), "splash")
+        self.assertEqual(hc._url_hint("http://localhost:3000/"), "")
+
+    def test_the_run_puts_every_file_back_even_when_it_stops_early(self):
+        page = self.page()
+        self.hook()
+        session = hc._AutoHoldSession(self.run)
+        record = hc._apply_transient_guard(self.run, hc._transient_findings(
+            hc._TransientIndex(hc._web_files(self.src())))[0])
+        session.add(record)
+        self.assertNotEqual(open(page, encoding="utf-8").read(), SPLASH_PAGE_TSX)
+        session.revert_all()
+        self.assertEqual(open(page, encoding="utf-8").read(), SPLASH_PAGE_TSX)
+
+
+# ---------- M15: timer durations, read from the source ----------
+
+class TimerDurations(unittest.TestCase):
+    def test_duration_seconds_parses_the_forms_the_web_uses(self):
+        self.assertEqual(hc._js_duration_seconds("setTimeout(() => go(), 3000)"), 3.0)
+        self.assertEqual(hc._js_duration_seconds("setTimeout(() => go(), 3_000)"), 3.0)
+        self.assertEqual(hc._js_duration_seconds("transition={{ delay: 400 }}"), 0.4)
+        self.assertEqual(hc._js_duration_seconds('content="3;url=/home"'), 3.0)
+        self.assertIsNone(hc._js_duration_seconds("setTimeout(() => go(), delay)"))
+
+    def test_the_short_timer_line_names_the_alternatives(self):
+        hint = hc._short_timer_hint(0.9)
+        self.assertIn("page.clock", hint)
+        self.assertIn("domcontentloaded", hint)
+
+    def test_no_fstring_hides_a_backslash(self):
+        """Python 3.9-3.11 refuse a backslash inside an f-string expression, and CI runs them."""
+        source = open(os.path.join(ROOT, "scripts", "hillclimb.py"), encoding="utf-8").read()
+        for number, line in enumerate(source.splitlines(), 1):
+            if not re.search(r"\bf[\"']", line):
+                continue
+            depth = 0
+            for char in line:
+                if char == "{":
+                    depth += 1
+                elif char == "}":
+                    depth = max(0, depth - 1)
+                elif char == "\\" and depth:
+                    self.fail(f"line {number}: backslash inside an f-string expression: {line.strip()}")

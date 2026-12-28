@@ -1,6 +1,6 @@
 ---
 name: web-hillclimb
-description: Improve one web page or UI flow in reversible rounds using Playwright Chromium screenshots, independent screenshot reviews, interactive DOM state capture (modals, drawers, dropdowns, tabs), 0-token design lint, and blind A/B comparison. Works across React, Next.js, Vue, Svelte, Astro, Angular, and vanilla HTML/CSS/JS. Use for visual and responsive UI iteration, not ordinary backend work or code refactors.
+description: Improve one web page or UI flow in reversible rounds using Playwright Chromium screenshots, independent screenshot reviews, interactive DOM state capture (modals, drawers, dropdowns, tabs), 0-token design lint, and blind A/B comparison. Holds a page that navigates away on its own (splash, intro, login or OTP redirect) instead of photographing the destination. Works across React, Next.js, Vue, Svelte, Astro, Angular, and vanilla HTML/CSS/JS. Use for visual and responsive UI iteration, not ordinary backend work or code refactors.
 ---
 
 # Web UI hillclimb
@@ -34,7 +34,7 @@ npm install -D playwright
 npx playwright install chromium
 ```
 
-Python 3.9+ and Node.js 18+ are required. Pillow is optional (recommended for downscaling, 2-color diff heatmaps, and percent-changed calculation). Add `.web-hillclimb/` to `.gitignore`.
+Python 3.9+ and Node.js 18+ are required. Pillow is optional (recommended for downscaling, 2-color diff heatmaps, percent-changed calculation, and the masked fingerprint behind the transient-screen check; without it that check falls back to exact bytes and the DOM). The freeze used to hold a page needs nothing extra: the Chrome DevTools Protocol comes with Playwright. Add `.web-hillclimb/` to `.gitignore`.
 
 ## Discovering & registering interactive states (0 tokens)
 
@@ -49,18 +49,58 @@ hc state add "details-panel" --text "Show details" --reset click_again
 
 **Interactive state safety:** Before registering a button whose label suggests a mutating or destructive action (e.g. `Delete`, `Logout`, `Submit`), confirm with the user whether it opens a safe confirmation dialog first. If it does, register it with `--reset escape` or `--reset "click:[data-testid='cancel']"` — never automate clicking the destructive confirm action.
 
+## Pages that navigate away on their own (transient screens)
+
+A splash, an intro, an OTP or success redirect, or an auth guard that pushes `/login` once the session resolves: the page is gone before the second screenshot. The timer and the navigation usually live in different files (a hook arms a timer, the page navigates on what the hook returns), so detection indexes the whole source folder and connects the two ends:
+
+```sh
+hc preflight src            # flags [transient-screen] and names both file:line ends
+hc start --src src          # the same check at capture time, then hold the page
+```
+
+Detection is local, covers the whole repo, and runs no model call. Timer side: `setTimeout`, `setInterval`, `requestAnimationFrame`, `onAnimationComplete` / `onTransitionEnd` / `animationend` / `transitionend`, `sleep()` / `delay()` helpers, and `<meta http-equiv="refresh">`. Navigation side: `router.push` / `router.replace` / `navigate()` / `<Navigate>` / `redirect()` / `location.href` / `location.assign` / `location.replace` / `history.pushState` / `window.open` / `goto()`. It links them through the same file, one call hop in either direction (a function called in one file and defined in the other), or a symbol both files share inside one feature folder. Each finding names the timer's `file:line`, the navigation's `file:line` and the link between them, so a timer in `hooks/useSplash.ts` and a `router.push` in `app/splash/page.tsx` are reported as one page, not two unrelated warnings. A counter that ticks is not transient: nothing navigates.
+
+**Runtime confirmation (automatic, 0 tokens).** After the settled baseline the capture takes a second frame about 1.5s later and compares it: a masked fingerprint (with Pillow, the content band downscaled to 64×64 and quantized; without it, exact bytes) plus the DOM and accessibility snapshot taken at both moments. A frame that moved but kept the same DOM tree, or kept half its labels, is a change inside the page (a spinner turning into content) and is left alone. A frame whose labels are gone, or whose tree changed after an unlabelled first frame, is a different page.
+
+**Auto-hold, on by default.** When that happens the capture holds the page itself instead of photographing the destination, with no human step in between:
+
+- **Find the callback.** It ranks the timed callbacks it can connect to the navigation: same file first, then the same function, then a one-hop link. It tries up to three, nearest first.
+- **Hold, reload, come back, re-capture.** For each candidate it wraps the timed navigation in a one-line guard:
+
+  ```js
+  if (typeof window !== "undefined" && window.__hillclimbHold) { /* hillclimb: temporary hold */ } else router.push('/home');
+  ```
+
+  The capture sets `window.__hillclimbHold` before any page script runs, so the guard holds with no rebuild and no restart. A server-side `redirect()` gets `process.env.HILLCLIMB_HOLD === "1"` instead, which needs the dev server started with `HILLCLIMB_HOLD=1`. Every edit is recorded in `<run>/transient_hold.json`. Then it waits for the dev server, reloads the page, re-enters the route, waits for the frame to settle and re-captures the baseline.
+- **Prove it holds.** After the reload it takes the same second frame again. If the page still navigates, that candidate is reverted and the next one is tried; the run says which candidate won and why.
+- **Nothing guardable** (the navigation sits in JSX, or the timer spans several lines): it freezes the page instead, over CDP — `Page.setWebLifecycleState: frozen`, screenshot, back to `active`, with `Debugger.pause` as the fallback. The freeze is only around each shot: every click, scroll and state change before it happens while the app is running, so Modals, Drawers and multi-slice scroll capture keep working. The one condition left is timing: the state has to be reached before the timer fires, which is why a short timer is handled differently.
+- **A timer shorter than about two seconds** is never frozen around: the freeze has to be issued, confirmed and screenshotted inside that window, so it would lose the race. The run says so plainly and stops rather than half-doing it. Three answers that do work for a splash or a fast redirect: guard the callback by hand with the same one-line guard, start the dev server with `HILLCLIMB_HOLD=1` when the redirect happens on the server, or drive the clock instead of racing it — `page.clock.install()` then `fastForward(ms)` lands the exact millisecond with no timer running. A server-rendered splash is painted before hydration, so a plain screenshot at `domcontentloaded` lands it with no hold at all.
+- **It stops only when it cannot know:** no timer/navigation pair under `--src`, no page to reload into, a timer too short to freeze around, or every candidate and the freeze path failing. Then it prints both `file:line` ends and what it tried, and changes nothing.
+
+**Cleanup is automatic, and still a command.** A capture run reverts every guard it made when it ends, including when it stops early, so the project is left exactly as it was found (`transient_hold.json` keeps the record, marked reverted). `hc hold` lists anything still pending from a run that was killed outright and `hc hold --revert` puts it back; `hc status` reminds you while any hold is still in the source.
+
+`--no-hold-check` turns the second frame off; `--allow-transient` keeps the capture anyway; `--no-auto-hold` goes back to the step-by-step stop (guard, let the dev server reload, capture again by hand).
+
 ## The loop
 
 Preferred: the `hc` wrapper (`hc` on macOS/Linux, `hc.cmd` on Windows):
 
 ```sh
 hc lint [--path src] [--strict]                    # 0-token web design lint; writes lint.json
+hc preflight src [--strict]                        # 0-token static check, incl. timed navigation (both file:line ends)
+hc hold [--revert]                                 # list / remove the transient-screen guards a run inserted
 hc discover [--url URL] [--limit 25]               # 0-token Playwright DOM discovery
 hc state list | add | remove | clear               # manage interactive UI states
 hc start --url "http://localhost:3000" --screen "Home" --criteria "visual-hierarchy,responsive-layout,readability" --viewports desktop,mobile --themes light,dark
 hc start                                           # capture + delta filter + prompt + clipboard
 hc start --strict-delta | --all-states             # override default delta filter (changed states + base viewport context)
 hc start --api openai                              # optional user-chosen vision API (refuses same model family)
+hc start --src src                                 # let a self-navigating page be held instead of captured wrong
+hc start --no-auto-hold                            # ...or stop at the first self-navigation and do the steps by hand
+hc start --allow-transient                         # capture the destination page anyway
+hc start --no-hold-check                           # skip the second-frame confirmation
+hc start --scroll N                                # capture N extra viewport slices down the page
+hc start --settle-ms 1200                          # wait longer for the page to settle before each shot
 hc start --label final                             # optional final score reusing last kept captures
 hc finish 0 --clip                                 # baseline score (the only per-round score)
 hc finish <round> --compare --clip                 # blind A/B verdict -> keep or revert
@@ -88,7 +128,7 @@ Before final reporting, manually test keyboard/focus, 200% zoom, responsive brea
 
 | File | Holds |
 | --- | --- |
-| `scripts/hillclimb.py` | plan, discover, state, Playwright capture, lint, prompt, tally, blind compare, skeptic, diff, HTML comparator. |
+| `scripts/hillclimb.py` | plan, discover, state, Playwright capture (second frame, freeze mode, scroll slices), transient-screen detection and auto-hold, lint, prompt, tally, blind compare, skeptic, diff, HTML comparator. |
 | `assets/score.md` | Baseline & optional final scoring prompt. |
 | `assets/compare.md` | Evidence-first blind A/B prompt (`regressions` before `better`). |
 | `assets/skeptic.md` | Skeptic follow-up prompt for contested rounds. |

@@ -43,7 +43,15 @@ During blind comparison rounds (`Rounds >= 1`), `hc start` automatically stages 
 
 The browser emulates `prefers-color-scheme` for `light`/`dark`. For custom in-app theme toggles, arrange a deterministic URL/storage state.
 
-By default, screenshots capture the viewport. Use `--full-page` for the full scrollable document, and `--wait-selector "main"` for delayed routes.
+By default, screenshots capture the viewport. Use `--full-page` for the full scrollable document, `--scroll N` to capture N extra viewport slices down a long page (each slice: scroll, settle, pause, shot, resume), `--settle-ms` to wait longer before each shot, and `--wait-selector "main"` for delayed routes.
+
+## Second frame and freeze mode
+
+Every base capture is followed by a second frame about 1.5s later (`--no-hold-check` turns it off). The pair is compared by a masked fingerprint plus the DOM/accessibility snapshot from both moments, and the verdict lands in `manifest.json` under `transient`: `stable`, `same-screen-change` or `different-screen`. That is what decides whether the image you are about to send a reviewer shows the page you agreed on.
+
+When the page cannot be held by a source guard, the capture runs with `pauseMode` instead: the page is frozen over CDP (`Page.setWebLifecycleState: frozen`, falling back to `Debugger.pause`) for each screenshot and released immediately after it. Interactions, scrolling and state changes happen while the page is running normally, so Modals, Drawers and multi-slice captures still work. In this mode the image is the viewport (a full-page shot cannot be taken from a frozen page) and `manifest.json` records `"paused": true`.
+
+The freeze is a last resort with one known limit: the state has to be reached before the timer fires. A timer under about two seconds is never frozen around; the run stops and prints the three routes that do work (a hand guard, `HILLCLIMB_HOLD=1`, or `page.clock.install()` with `fastForward`).
 
 ## Repeatability
 
