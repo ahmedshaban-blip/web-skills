@@ -165,7 +165,7 @@ Design and build distinctive web screens with deliberate motion, in three intens
 
 ### `web-performance-optimization`
 
-Audit or optimize the performance of a web app, and prove every cause: a mode gate (audit, or optimize after an audit), a scope (one page, or the whole site), one detection pass that returns compact JSON, then a case catalogue by domain with page-level and site-level tags. Every finding carries the symptom, what the user will notice, the cause, the location and the evidence, and audit mode never edits code.
+Audit or optimize the performance of a web app, and prove every cause: a mode gate (audit, or optimize after an audit), a scope (one page, or the whole site), one detection pass that returns compact JSON, then a case catalogue by domain with page-level and site-level tags. The report comes in two layers: a verdict and at most three findings of three plain lines in the user's language, then an appendix with the five data points per finding and every case. Audit mode never edits code.
 
 - **Invoke:** `python3 scripts/perf_map.py --root . --out .perf/map.json` for the detection pass; otherwise picked up from its description when the task matches.
 - **Requires:** Python 3.9+ for the detection script, which has no dependencies.

@@ -1,8 +1,8 @@
 """The report shape, and the order the steps have to run in.
 
-The report is the only thing the user reads, so its five fields, its ordering
-rule and its closing question are tested rather than trusted. The step order is
-tested for the same reason: a gate that can be skipped is not a gate.
+The report is the only thing the person reads, so its two layers are tested
+rather than trusted: the verdict first, three findings of three lines, labels
+in no fixed language, the appendix last, a real choice at the end.
 """
 
 import re
@@ -15,10 +15,17 @@ REPORT = SKILL_DIR / "references" / "report.md"
 AUDIT = SKILL_DIR / "references" / "audit.md"
 THIRD_PARTY = SKILL_DIR / "references" / "third-party.md"
 FIELDS = ["Symptom", "You will notice", "Cause", "Location", "Evidence"]
+LABELS = [field + ":" for field in FIELDS]
+ARABIC = re.compile(r"[\u0600-\u06FF]")
+FENCE = "```text"
 
 
 def read(path):
     return path.read_text(encoding="utf-8")
+
+
+def blocks(body):
+    return [chunk.split("```", 1)[0] for chunk in body.split(FENCE)[1:]]
 
 
 class ReportShapeTest(unittest.TestCase):
@@ -27,12 +34,42 @@ class ReportShapeTest(unittest.TestCase):
             body = read(page)
             positions = [body.find(field) for field in FIELDS]
             self.assertNotIn(-1, positions, "%s is missing a field" % page.name)
-            self.assertEqual(positions, sorted(positions), "%s lists the fields out of order" % page.name)
+            self.assertEqual(positions, sorted(positions), "%s lists them out of order" % page.name)
 
-    def test_the_template_carries_all_five_fields(self):
-        template = read(REPORT).split("```text", 1)[1].split("```", 1)[0]
-        for field in FIELDS:
-            self.assertIn(field + ":", template, "the template has no %s line" % field)
+    def test_the_page_the_user_reads_carries_no_field_labels(self):
+        layer_one = blocks(read(REPORT))[0]
+        for label in LABELS:
+            self.assertNotIn(label, layer_one, "layer one carries %s" % label)
+
+    def test_the_template_hardcodes_no_language(self):
+        body = read(REPORT)
+        self.assertIsNone(ARABIC.search(body), "the template carries a fixed language")
+        self.assertEqual(blocks(body)[0].count("<label"), 3, "the three lines have no labels")
+
+    def test_the_verdict_opens_the_report(self):
+        self.assertIn("verdict", blocks(read(REPORT))[0].strip().splitlines()[0])
+
+    def test_three_findings_of_three_lines_at_most(self):
+        body = read(REPORT)
+        for rule in ("Three findings at most", "Three lines per finding", "how many are there"):
+            self.assertIn(rule, body)
+
+    def test_the_appendix_carries_the_five_fields_and_the_cases(self):
+        section = read(REPORT).split("## Layer two", 1)[1]
+        positions = [section.find(field) for field in FIELDS]
+        self.assertNotIn(-1, positions, "the appendix drops a data point")
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("case list", section)
+        self.assertIn("**The counts**", section)
+
+    def test_the_appendix_comes_after_layer_one(self):
+        body = read(REPORT)
+        self.assertTrue(-1 < body.find("## Layer one") < body.find("## Layer two"))
+
+    def test_a_number_becomes_an_effect(self):
+        body = read(REPORT)
+        self.assertIn("A number becomes an effect", body)
+        self.assertIn("A number they did not ask for", body)
 
     def test_findings_are_ordered_by_impact(self):
         self.assertIn("Order by impact", read(REPORT))
@@ -52,9 +89,16 @@ class ReportShapeTest(unittest.TestCase):
         self.assertIn("never edits code", read(AUDIT))
         self.assertIn("Nothing is fixed in audit mode", read(REPORT))
 
-    def test_the_report_ends_with_a_question(self):
-        self.assertIn("Fix now?", read(REPORT))
-        self.assertIn("## The closing question", read(REPORT))
+    def test_the_question_closes_layer_one_and_offers_counts(self):
+        body = read(REPORT)
+        self.assertIn("## The closing question", body)
+        self.assertIn("The last line of layer one", body)
+        self.assertIn("how many findings it covers, in words", body)
+
+    def test_what_is_not_proven_is_one_or_two_sentences(self):
+        body = read(REPORT)
+        self.assertIn("One or two sentences", body)
+        self.assertIn("Not a list of ids", body)
 
     def test_the_delta_carries_a_before_and_an_after(self):
         body = read(REPORT)
@@ -79,6 +123,9 @@ class StepsTest(unittest.TestCase):
 
     def test_scope_is_asked_only_when_the_prompt_does_not_answer_it(self):
         self.assertIn("unless the prompt already answers it", read(SKILL))
+
+    def test_step_four_sends_the_writer_to_both_layers(self):
+        self.assertIn("two layers", read(SKILL))
 
     def test_the_script_the_skill_names_exists(self):
         named = re.findall(r"scripts/[\w.]+\.py", read(SKILL))

@@ -19,12 +19,15 @@ Every problem is five fields, in this order. The second is for the person who ow
 4. **Location**: the file and line, or the component, hook, query, effect or config key.
 5. **Evidence**: what proves this is the cause rather than a guess: the trace, the panel, the build report, the numbers, or the code path itself.
 
+These five fields are the record, and the record lives in the appendix. What the person reads is the three lines in `report.md`: the moment they feel, the reason, and the fix. Write the five fields first, then write the three lines from them, and check that the first line is a moment they would recognise rather than a measurement.
+
 A pass is one line and says what was measured. A not-run case is one line and says why.
 
 ## Order and ceilings
 
-- **Order by cause and impact, not by case order.** The biggest real problem is the first pair of lines, whatever its case id.
-- One line per case in the case list at the end, for the record. The findings above it are what the user reads.
+- **Order by cause and impact, not by case order.** The biggest real problem is the first of the three findings in layer one, whatever its case id.
+- **Three findings in layer one at most.** The rest are appendix rows, and one line in layer one says how many are there.
+- One line per case in the case list, in the appendix, for the record.
 - No prose report, no essay, no restating the method.
 
 ## What counts as a finding
