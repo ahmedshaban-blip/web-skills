@@ -75,7 +75,7 @@ class VendorIsolationTest(unittest.TestCase):
 class SmokeTest(unittest.TestCase):
     def test_the_smoke_suite_runs_the_examples(self):
         js = SKILL_DIR / "tests" / "js"
-        for name in ("smoke.mjs", "smoke_networks.mjs", "stub_dom.mjs", "stub_gpt.mjs"):
+        for name in ("smoke.mjs", "smoke_networks.mjs", "smoke_no_show.mjs", "stub_dom.mjs", "stub_gpt.mjs"):
             self.assertTrue((js / name).exists(), "missing %s" % name)
         smoke = read(js / "smoke.mjs")
         self.assertIn("../../examples/", smoke)
@@ -84,6 +84,7 @@ class SmokeTest(unittest.TestCase):
         workflow = read(SKILL_DIR.parent / ".github" / "workflows" / "web-ads-integration-ci.yml")
         self.assertIn("smoke.mjs", workflow)
         self.assertIn("smoke_networks.mjs", workflow)
+        self.assertIn("smoke_no_show.mjs", workflow)
         self.assertNotIn("continue-on-error", workflow, "a samples step that cannot fail is not a check")
         self.assertIn("next build", workflow)
         self.assertIn("google-publisher-tag", workflow)

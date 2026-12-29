@@ -8,7 +8,7 @@ SKILL_DIR = Path(__file__).resolve().parents[1]
 SKILL = SKILL_DIR / "SKILL.md"
 AUDIT = SKILL_DIR / "references" / "audit.md"
 
-GROUPS = [("S", 4), ("C", 5), ("L", 5), ("R", 4), ("F", 4), ("Y", 5), ("V", 4), ("X", 4), ("N", 5)]
+GROUPS = [("S", 4), ("C", 5), ("L", 5), ("R", 4), ("F", 4), ("Y", 5), ("V", 4), ("X", 4), ("N", 5), ("W", 6)]
 APPLIES = {"all", "spa", "mpa", "adsense", "admanager"}
 
 
@@ -42,12 +42,12 @@ class CaseTest(unittest.TestCase):
         self.assertEqual(len(ids), sum(count for _, count in GROUPS))
         self.assertEqual(len(ids), len(set(ids)), "a case id is repeated")
 
-    def test_the_nine_groups_are_there(self):
+    def test_the_ten_groups_are_there(self):
         heads = re.findall(r"^### \d+\. (.+)$", read(AUDIT), re.M)
-        self.assertEqual(len(heads), 9)
+        self.assertEqual(len(heads), 10)
         for name in ("Script and units", "Consent", "Layout", "Routing and lifecycle",
                      "Formats and rewards", "Policy", "Readiness and versions",
-                     "Failure and proof", "Networks and mediation"):
+                     "Failure and proof", "Networks and mediation", "Why nothing renders"):
             self.assertTrue(name in heads, "missing group: %s" % name)
 
 
@@ -70,6 +70,12 @@ class AppliesToTest(unittest.TestCase):
         found = {cid: applies for cid, applies, _, _ in rows()}
         for cid in ("C4", "F2", "F3", "F4", "V4"):
             self.assertEqual(found[cid], "admanager", cid)
+
+    def test_the_why_nothing_renders_cases_are_there(self):
+        found = {cid: applies for cid, applies, _, _ in rows()}
+        self.assertEqual(found["W4"], "spa")
+        self.assertEqual(found["W5"], "admanager")
+        self.assertEqual(found["W1"], "all")
 
     def test_a_case_that_does_not_apply_is_not_a_failure(self):
         body = read(AUDIT)

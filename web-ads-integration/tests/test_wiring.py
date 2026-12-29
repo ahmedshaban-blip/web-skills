@@ -58,7 +58,7 @@ class LoaderTest(unittest.TestCase):
     def test_the_core_creates_no_script(self):
         core = example("ads_core.js")
         self.assertFalse("createElement" in core, "the core creates a DOM node: the route owns its tag")
-        self.assertTrue("return state.route.loadTag()" in core)
+        self.assertTrue("state.route.loadTag()" in core)
 
     def test_each_route_creates_its_own_tags(self):
         self.assertEqual(example("adsense_route.js").count("document.head.appendChild"), 1)
@@ -78,8 +78,8 @@ class LoaderTest(unittest.TestCase):
 class ConsentGateTest(unittest.TestCase):
     def test_the_gate_is_checked_before_a_slot_is_defined(self):
         core = example("ads_core.js")
-        define = core[core.index("export function define("):core.index("export function show(")]
-        self.assertTrue("if (!canRequestAds()) return null" in define)
+        define = core[core.index("export function define("):core.index("export function destroy(")]
+        self.assertTrue("if (!gate.open())" in define and "pending: true" in define, "an early request is dropped")
 
     def test_no_request_before_consent_is_stated(self):
         self.assertTrue("No ad request before consent resolves" in read(SKILL))
@@ -94,7 +94,7 @@ class CleanupTest(unittest.TestCase):
     def test_the_react_example_cleans_up(self):
         body = example("react_ads.jsx")
         self.assertTrue("useEffect" in body)
-        self.assertTrue("return () => adsCore.destroy(placement)" in body)
+        self.assertTrue("stop();" in body and "adsCore.destroy(placement)" in body, "the cleanup leaks the slot or the subscription")
         self.assertTrue("Development builds run this twice" in body)
 
     def test_the_core_destroys_a_slot(self):
@@ -142,8 +142,9 @@ class FrameworkRuleTest(unittest.TestCase):
 
     def test_the_whole_example_set_is_there(self):
         names = sorted(p.name for p in EXAMPLES.iterdir())
-        self.assertEqual(names, ["admanager_route.js", "ads_core.js", "adsense_route.js", "aps_bids.js",
-                                 "ezoic_route.js", "house_route.js", "html_ads.html", "next_ads.jsx", "react_ads.jsx"])
+        self.assertEqual(names, ["admanager_route.js", "ads_core.js", "ads_diag.js", "ads_gate.js",
+                                 "ads_show.js", "adsense_route.js", "aps_bids.js", "ezoic_route.js",
+                                 "house_route.js", "html_ads.html", "next_ads.jsx", "react_ads.jsx"])
 
 if __name__ == "__main__":
     unittest.main()
