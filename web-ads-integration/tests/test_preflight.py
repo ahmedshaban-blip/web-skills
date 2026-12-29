@@ -100,6 +100,19 @@ class BrokenSiteTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(results(stdout)["G1"], "FAIL")
 
+    def test_ad_code_that_catches_nothing_is_caught(self):
+        root = site()
+        (root / "src" / "ads" / "page.jsx").unlink()
+        (root / "src" / "ads" / "react_ads.jsx").write_text(
+            "import { adsCore } from './ads_core.js';\n"
+            "export function Slot({ placement }) {\n"
+            "  adsCore.define(placement, 'display', document.body);\n"
+            "  return null;\n"
+            "}\n")
+        code, stdout = run(root)
+        self.assertEqual(code, 1)
+        self.assertEqual(results(stdout)["L2"], "FAIL")
+
     def test_a_second_way_to_reach_the_app_is_caught(self):
         root = site()
         (root / "src" / "ads" / "client.js").write_text("export const ads = () => AdCore.instance;\n")
