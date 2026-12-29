@@ -21,7 +21,7 @@ export const adsCore = {
   define(placement, format, element),                 // registers one slot
   show(placement),                                    // display, or the out-of-page show
   destroy(placement),                                 // on unmount or route change
-  refresh(placement),                                 // only inside his cap
+  refresh(placement),                                 // only inside the user's cap
 };
 ```
 
