@@ -15,7 +15,7 @@ Read this when: any step touches a dependency, a framework file, or a vendor API
 
 1. The project's manifest: the framework, its major version, the router, and the script runner it uses.
 2. The framework's own docs for the primitive you are about to use: the effect, the script component, the client boundary.
-3. The vendor's integration guide for the route he chose, read today.
+3. The vendor's integration guide for the route the user chose, read today.
 4. The vendor's reference for each call you are about to make, including whether it is marked deprecated.
 5. Write down what you found, with the date, before you write code.
 
@@ -32,7 +32,7 @@ Do not trust these from memory. Re-read them for the version you found.
 - The out-of-page slot call, and the enum for the interstitial and rewarded formats.
 - The empty-slot collapse behaviour: the PubAdsService method is marked deprecated in the current reference, so read it for the replacement.
 - The child-directed and under-age signals on the request.
-- The script component's loading strategies, if he is on Next.js.
+- The script component's loading strategies, if the user is on Next.js.
 - The framework's client boundary and its effect cleanup, which is where a slot leak comes from.
 
 ## A dependency that fails the check
