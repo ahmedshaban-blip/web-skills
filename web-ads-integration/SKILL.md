@@ -7,9 +7,7 @@ Before work, read [lessons.md](lessons.md). When anything goes wrong in this ski
 
 A mode gate, a framework choice, a network choice, an intensity level, then the work. Never skip a gate, never skip a step, and check each completion criterion before moving on.
 
-**First principle: the network is an adapter, never the page.** One core defines the contract, and every network is one file behind it: a route that fills slots, or a bid source beside a route. Swapping a network, adding a second one, or moving off AdSense is one file plus its entry in `prerequisites.md`, never a change to the core or a page.
-
-**Second principle: read, do not remember.** Every fact about a vendor is read on the day, from that vendor's own page: the API, the console steps, the policy, whether a product is beta or invitation-only. Nothing written here replaces that read.
+**First principle: the network is an adapter, never the page.** One core defines the contract, and every network is one file behind it: a route that fills slots, or a bid source beside a route. Swapping a network, adding a second one, or moving off AdSense is one file plus its entry in `prerequisites.md`, never a change to the core or a page. **Second principle: read, do not remember.** Every fact about a vendor is read on the day, from that vendor's own page: the API, the console steps, the policy, whether a product is beta or invitation-only. Nothing written here replaces that read.
 
 ## Step 0 - Mode, before anything else
 
@@ -79,7 +77,7 @@ Ask all questions **before writing any code**, in this order. Skip a question on
 
 **5e. Consent and ads.txt.** The consent platform (a Google-certified CMP where the regions require one), the regions served, and whether ads.txt is already published.
 
-**5g. Policy gates.** Run the gates in `policy-gates.md` now, before the plan. Site approval and ads.txt come before any placement.
+**5g. Policy gates.** Run the gates in `policy-gates.md` now, before the plan. Site approval and ads.txt come before any placement. Then ask the ad-block question once, never silently: which of the four policies, which action is gated, the notice frequency and the retry, each with the default and the reason in `ad-block-detection.md`.
 
 Done when route, shape, formats, placements, triggers, caps, IDs, consent and ads.txt answers, and the policy gates all have answers.
 
@@ -140,6 +138,7 @@ Open one when its row says so. Costs are approximate.
 | [placement.md](references/placement.md) | Step 4b: which page carries which format, cheaply | about 0.8k |
 | [intensity.md](references/intensity.md) | Step 3: what each level changes, and what it never changes | about 0.9k |
 | [policy-gates.md](references/policy-gates.md) | Step 5g: gates that stop a plan before any ad code | about 0.7k |
+| [ad-block-detection.md](references/ad-block-detection.md) | Step 5g and Step 7: the three techniques, why two must agree, the four policies, and the policy reading | about 1.3k |
 | [no-show.md](references/no-show.md) | Step 8 and audit mode: every cause of an ad not appearing, what you see, the prevention, and the check | about 2.9k |
 | [never-touch-the-app.md](references/never-touch-the-app.md) | Step 6 and Step 7: the additive rule, the app's own access pattern, and the diff guard | about 0.9k |
 | [verification.md](references/verification.md) | Step 8: proving ads serve on each route, and what a failed fill looks like | about 1.2k |
@@ -147,4 +146,4 @@ Open one when its row says so. Costs are approximate.
 | [report.md](references/report.md) | Step 8: the walkthrough template | about 0.4k |
 | [audit.md](references/audit.md) | Step 0 audit mode: the cases, the report, and the no-edit rule | about 2.3k |
 
-All sixteen are about 20.1k tokens. A typical run loads SKILL.md, `networks.md`, `architecture.md`, `frameworks.md`, `no-show.md`, `never-touch-the-app.md` and `report.md`, about 12.7k tokens. `consent.md` and `prerequisites.md` are added when they apply, `mediation.md` only on the mediator route, `audit.md` only in audit mode, and `placement.md` plus `intensity.md` only when a placement plan is built.
+All seventeen are about 21.4k tokens. A typical run loads SKILL.md, `networks.md`, `architecture.md`, `frameworks.md`, `no-show.md`, `never-touch-the-app.md` and `report.md`, about 12.7k tokens. `consent.md` and `prerequisites.md` are added when they apply, `mediation.md` only on the mediator route, `audit.md` only in audit mode, and `placement.md` plus `intensity.md` only when a placement plan is built.
