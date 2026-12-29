@@ -112,7 +112,7 @@ jobs:
           mkdir site && cd site
           npm init -y
           npm install next react react-dom
-          npm install --save-dev typescript @types/react @types/react-dom @types/google-publisher-tag
+          npm install --save-dev typescript @types/node @types/react @types/react-dom @types/google-publisher-tag
           mkdir -p app ads
           cp ../web-ads-integration/examples/*.js ads/
           cp ../web-ads-integration/examples/*.jsx ads/
@@ -133,7 +133,7 @@ jobs:
               "isolatedModules": true,
               "jsx": "preserve",
               "incremental": true,
-              "types": ["google-publisher-tag"]
+              "types": ["google-publisher-tag", "node"]
             },
             "include": ["ads/**/*.js", "ads/**/*.jsx", "app/**/*.tsx", "next-env.d.ts"],
             "exclude": ["node_modules"]
