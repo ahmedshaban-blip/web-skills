@@ -8,13 +8,13 @@ The level decides how deep placement discovery goes and what the plan proposes. 
 
 ## The three levels, and what each one costs
 
-| Level | Revenue | Reader experience | Say it to him like this |
+| Level | Revenue | Reader experience | Say it to the user like this |
 |---|---|---|---|
 | Intensive | highest | the price is paid here | "ads in more places, and the site feels like it" |
 | Normal | balanced | balanced | "ads where they fit, without crowding the page" |
 | Light | less | comfortable | "one or two ads at most, and the page stays calm" |
 
-State the tradeoff, not just the name. A level he picked without hearing the cost is a level he will ask to change after the first build.
+State the tradeoff, not just the name. A level picked without hearing the cost is a level that gets changed after the first build.
 
 ## What the level changes
 
@@ -24,9 +24,9 @@ Frequency, and nothing else.
 |---|---|---|---|---|---|---|---|
 | Intensive | most pages | every feed | every article | on | on | natural breaks | wherever something can be unlocked |
 | Normal | primary pages | main feeds | long articles | on | off | rare, at a real break | where there is something to unlock |
-| Light | one or two pages at most | the main feed only | none | off | off | none | only if he asks |
+| Light | one or two pages at most | the main feed only | none | off | off | none | only if the user asks |
 
-- **Anchor, vignette and side rail are AdSense Auto ads formats.** Turning Auto ads on also lets Google place in-page units he did not choose. Say that before he turns it on.
+- **Anchor, vignette and side rail are AdSense Auto ads formats.** Turning Auto ads on also lets Google place in-page units the user did not choose. Say that before it is turned on.
 - **The web interstitial and rewarded are Ad Manager.** On AdSense the closest thing to an interstitial is a vignette, and it belongs to Auto ads.
 
 ## What no level changes
