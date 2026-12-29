@@ -8,6 +8,8 @@ Pages must never call a vendor API directly. When they do, a network change beco
 
 One small module, one route file per network, and pages talk to the core only.
 
+The core is four files that ship together: `ads_core.js` (the registry and the surface), `ads_gate.js` (consent, readiness and the replay), `ads_show.js` (asking a slot, one method per format) and `ads_diag.js` (the log, the room check and the report). A site copies all four into one directory and imports only the core.
+
 ## The core's surface
 
 ```js
@@ -15,20 +17,28 @@ export const adsCore = {
   configure({ units, route }),   // once, from the interview
   useRoute(provider),            // called by the route file itself, on import
   useBids(provider),             // called by a bid file itself, on import
-  setConsent(granted),           // from the CMP callback
+  setConsent(granted),           // from the CMP callback, and it replays the queue
   canRequestAds(),               // the gate every request asks
+  onReady(fn),                   // rebuild when the gate opens, once
   loadTag(),                     // the route's script, once
-  markTagReady(),                // a framework that loaded the tag itself says so
-  define(placement, format, el), // registers one slot
+  markTagReady(),                // the route says the vendor API is up
+  markTagFailed(reason),         // the tag never arrived, and why
+  define(placement, format, el), // registers one slot, or queues it
   show(placement),               // display, or the out-of-page show
+  showRewarded(placement),       // the rewarded path, and nothing else
+  showInterstitial(placement),   // the interstitial path, and nothing else
   destroy(placement),            // on unmount or route change
-  refresh(placement),            // only inside the user's cap
+  refresh(placement),            // one slot, asked again
+  diagnose(),                    // one line per slot: state and last reason
 };
 ```
 
 - `configure` runs once, from values the interview supplied. A missing unit for a placement throws, and so does a format the route does not declare, so a page cannot ship a silent empty box.
 - `canRequestAds` is the single gate: consent, and nothing else. Premium or ad-free states belong to the page, not here.
 - `define` is idempotent per placement, and it needs an element with an id: GPT's `defineSlot` takes the div's id, and Ezoic looks its placeholder up by id.
+- **`define` before the gate opens returns a queued slot, not null.** The request is kept on the slot and replayed when consent resolves and the tag is ready, so a page that mounted first is not left with an empty box. Nothing in the core drops a request, and every drop is a log line.
+- **`onReady` is how a page rebuilds.** A framework effect that runs before the gate opens subscribes to it instead of asking once and giving up.
+- **One request per slot.** `show` twice is `already-requested` in the log; asking again is `refresh`, and an out-of-page slot that has been spent is rebuilt before the next show.
 - `destroy` is what a React unmount and a router change call. A slot whose element is gone but whose slot object lives on is the bug this exists to prevent.
 
 ## The route contract

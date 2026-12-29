@@ -9,7 +9,7 @@
 // integration as their docs state it. Read versions.md before trusting this
 // from memory: their integration has three shapes and the JavaScript one is
 // the recommended one.
-import { CONFIG, useRoute } from './ads_core.js';
+import { CONFIG, useRoute, markTagFailed } from './ads_core.js';
 
 const PRIVACY = ['https://cmp.gatekeeperconsent.com/min.js', 'https://the.gatekeeperconsent.com/cmp.min.js'];
 const HEADER = 'https://www.ezojs.com/ezoic/sa.min.js';
@@ -29,6 +29,7 @@ function ez() {
 function tag(src, ordered) {
   const script = document.createElement('script');
   script.src = src;
+  script.onerror = () => markTagFailed(src + ' did not load: an ad blocker, a DNS filter or a CSP');
   if (ordered) {
     // Ezoic requires the privacy scripts first, and Cloudflare must not move them.
     script.async = false;
@@ -54,6 +55,8 @@ export const ezoicRoute = {
     PRIVACY.forEach((src) => tag(src, true));
     tag(HEADER, false);
     tag(ANALYTICS, false);
+    // Ezoic documents no readiness flag either: ezstandalone.cmd is the queue.
+    this.tagReady = true;
   },
 
   // The element id is Ezoic's: their script looks the placeholder up by it, so

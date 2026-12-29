@@ -34,6 +34,7 @@ Read this when: Step 5d, before any code is planned.
 7. **The GPT tag**, from `https://developers.google.com/publisher-tag/guides/get-started`. Only from Google's domain, and only once per page.
 8. **Consent**: a certified CMP as above, and Purpose 1 of the TCF for a web interstitial.
 9. **ads.txt**: the Ad Manager line for the user's network, at the site root, in the same file as any other authorized seller.
+10. **A Content-Security-Policy, if the site sets one**: `Content-Security-Policy` in `next.config`, `vercel.json`, `_headers`, `netlify.toml` or the server. **Paste back**: yes or no. A yes means the route sets `csp: true` in `CONFIG.route`, which turns on the cross-domain rendering a CSP needs.
 
 ## Ad Manager with bidding partners
 

@@ -45,10 +45,15 @@
       // defined or requested before it. With Google's own message the call
       // goes in its callback; with a third-party CMP, in theirs.
       window.onConsentResolved = () => {
-        adsCore.loadTag();
-        adsCore.setConsent(true);
-        adsCore.define('article-end', 'inarticle', document.getElementById('ad-slot-article-end'));
-        adsCore.show('article-end');
+        // An ad that throws is a log line, never a broken page.
+        try {
+          adsCore.loadTag();
+          adsCore.setConsent(true);
+          adsCore.define('article-end', 'inarticle', document.getElementById('ad-slot-article-end'));
+          adsCore.show('article-end');
+        } catch (error) {
+          console.warn('ad article-end skipped:', error.message);
+        }
       };
     </script>
   </body>

@@ -87,7 +87,8 @@ class RoutingTest(unittest.TestCase):
         stated = float(TYPICAL.search(read(SKILL)).group(1)) * 1000
         actual = (tokens(SKILL) + tokens(REF_DIR / "networks.md")
                   + tokens(REF_DIR / "architecture.md")
-                  + tokens(REF_DIR / "frameworks.md") + tokens(REF_DIR / "report.md"))
+                  + tokens(REF_DIR / "frameworks.md") + tokens(REF_DIR / "no-show.md")
+                  + tokens(REF_DIR / "report.md"))
         self.assertLessEqual(abs(stated - actual) / actual, 0.20, "%d vs %d" % (stated, actual))
 
 

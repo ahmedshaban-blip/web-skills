@@ -6,7 +6,7 @@
 //
 // AdSense has no refresh call, no test mode and no rewarded format. Read
 // decisions.md before choosing it.
-import { CONFIG, useRoute } from './ads_core.js';
+import { CONFIG, useRoute, markTagFailed } from './ads_core.js';
 
 const TAG = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
 
@@ -31,7 +31,12 @@ export const adsenseRoute = {
     tag.async = true;
     tag.crossOrigin = 'anonymous';
     tag.src = TAG + '?client=' + encodeURIComponent(client);
+    // A tag that never arrives is named here, not left as silence.
+    tag.onerror = () => markTagFailed('adsbygoogle.js did not load: an ad blocker, a DNS filter or a CSP');
     document.head.appendChild(tag);
+    // AdSense documents no readiness flag: its push array is the queue, so the
+    // tag can be asked as soon as it is on the page.
+    this.tagReady = true;
   },
 
   // The unit is the ins element: the push below renders the last unrendered ins

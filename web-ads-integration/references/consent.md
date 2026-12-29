@@ -40,6 +40,12 @@ GPT gives a clean way to hold the request: `googletag.setConfig({ disableInitial
 - Every page that carries an ad needs a visible way back into the CMP. A footer link that reopens it is enough.
 - Consent is per reader and per browser, not per session. Do not ask again on every navigation.
 
+## A gate that never opens
+
+- The queue waits for the CMP's answer, so a CMP that never answers leaves every slot queued and the page empty. The report says `consent not resolved`, and that is a different fault from a CMP that answered no.
+- The usual cause is the CMP's own script, blocked by the same extension or the same policy that would block the ad tag. Check the CMP's script in the network tab before the ad code.
+- A CMP that answers no is a decision, not a fault: the gate stays shut, no request goes out, and the walkthrough says so.
+
 ## Testing consent
 
 - Force the EEA path in the CMP's own debug or preview mode, once, and confirm no request leaves before the answer.
