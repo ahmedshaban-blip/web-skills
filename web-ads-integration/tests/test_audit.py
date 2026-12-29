@@ -92,7 +92,7 @@ class VersionCaseTest(unittest.TestCase):
 
     def test_the_user_decides_and_the_audit_never_updates(self):
         body = read(AUDIT)
-        self.assertTrue("The decision is always his" in body)
+        self.assertTrue("The decision is always the user's" in body)
         self.assertTrue("never performs an update on its own" in body)
 
 
