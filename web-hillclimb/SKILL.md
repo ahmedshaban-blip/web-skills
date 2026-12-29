@@ -4,7 +4,7 @@ description: Improve one web page or UI flow in reversible rounds using Playwrig
 ---
 
 # Web UI hillclimb
-Before work, read [lessons.md](lessons.md). When anything goes wrong in this skill, add an entry to it; the rules are in [LESSONS.md](../LESSONS.md).
+Before work, read [lessons.md](lessons.md), and `lessons.local.md` if it exists. Write every new lesson to `lessons.local.md`; the rules are in [LESSONS.md](../LESSONS.md).
 
 A framework-agnostic loop for any browser-served frontend stack (React.js, Next.js, Vue, Svelte, Astro, Angular, HTML/CSS/JS):
 

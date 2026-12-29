@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 .DS_Store
+
+# The user's own lessons log: private, created on first write, never committed.
+lessons.local.md

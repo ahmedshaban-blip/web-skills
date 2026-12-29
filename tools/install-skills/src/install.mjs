@@ -4,8 +4,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export function installSkill({ sourceDir, targetPath, mode = 'link', exists = fs.existsSync }) {
+export function installSkill({ sourceDir, targetPath, mode = 'link', update = false, exists = fs.existsSync }) {
   if (exists(targetPath)) {
+    if (mode === 'copy' && update) return updateCopy({ sourceDir, targetPath });
     return { installed: false, reason: 'already there, left alone' };
   }
   fs.mkdirSync(path.dirname(targetPath), { recursive: true });
@@ -16,6 +17,18 @@ export function installSkill({ sourceDir, targetPath, mode = 'link', exists = fs
     fs.symlinkSync(sourceDir, targetPath, process.platform === 'win32' ? 'junction' : 'dir');
   }
   return { installed: true, reason: null };
+}
+
+// Refreshes a copy in place. The user's own lessons.local.md belongs to them:
+// it is read out first, the copy is replaced, and it is written back, so an
+// update never eats the lessons the user wrote.
+export function updateCopy({ sourceDir, targetPath }) {
+  const local = path.join(targetPath, 'lessons.local.md');
+  const kept = fs.existsSync(local) ? fs.readFileSync(local) : null;
+  fs.rmSync(targetPath, { recursive: true, force: true });
+  fs.cpSync(sourceDir, targetPath, { recursive: true });
+  if (kept) fs.writeFileSync(local, kept);
+  return { installed: true, updated: true, preserved: kept !== null, reason: null };
 }
 
 // Reads SKILL.md through the target path, so a broken link or a copy that

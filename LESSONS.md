@@ -41,12 +41,24 @@ The shape, so the validator can read it:
 
 ## Where a lesson is written
 
-In the skill folder's `lessons.md`, because that is what the next run reads. In
-git that is a commit the user can see; outside git it is a file and its path,
-and there is no commit to mention. One source of truth: a lesson that only
-exists in an installed copy is wiped by the next install.
+In the skill folder's `lessons.local.md`, because that is what the next run
+reads and what belongs to the user. It is ignored by git, so a lesson stays on
+the machine it was written on until the user decides otherwise. One source of
+truth: a lesson that only exists in an installed copy is wiped by the next
+install, which is why an update carries `lessons.local.md` over.
 
-`lessons.md` is append-only. Entries are added, never rewritten.
+## Two files, and who writes which
+
+`lessons.md` is the author's curated file. The skill never writes to it: it is
+read on every run, and it holds the lessons that earned their place.
+
+`lessons.local.md` is the user's own raw log. Every new lesson goes there, in
+the skill folder, and the ignore rule keeps it out of every commit.
+
+Promotion is the author's decision, never the agent's: a lesson becomes a
+script, a test, a rule in `SKILL.md` or a line in a reference only when the
+author promotes it. A lesson worth sharing is moved into `lessons.md`
+deliberately, by the author, and never by the skill on its own.
 
 ## Promotion
 
@@ -67,8 +79,8 @@ rejects it; then the file is trimmed.
 
 ## The cap
 
-`lessons.md` holds 30 lines of entries. Past that it is a backlog, not a lesson
-file: present the list, get the decision, trim.
+`lessons.local.md` holds 30 lines of entries. Past that it is a backlog, not a
+lesson file: present the list, get the decision, trim.
 
 ## Reporting
 

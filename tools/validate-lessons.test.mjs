@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { validateRepo, parseEntries, CAP_LINES } from './validate-lessons.mjs';
+import { fileURLToPath } from 'node:url';
+import { validateRepo, parseEntries, CAP_LINES, isTracked, skillDirs } from './validate-lessons.mjs';
 
 const STUB = '# Lessons\n\nAppend-only. Nothing logged yet.\n';
 const POINTER = 'Before work, read [lessons.md](lessons.md). It is append-only, and the rules for adding to it are in [LESSONS.md](../LESSONS.md).';
@@ -80,4 +81,34 @@ test('a repository with no skills is an error, not a pass', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lessons-empty-'));
   const { errors } = validateRepo(root);
   assert.match(errors[0], /no skill directories found/);
+});
+
+test('a tracked lessons.local.md fails the run, and the file is named', () => {
+  const root = repo();
+  fs.writeFileSync(path.join(root, 'demo', 'lessons.local.md'), '# mine\n');
+  const clean = validateRepo(root, { tracked: () => false });
+  assert.deepEqual(clean.errors, [], 'an ignored local file must not fail');
+  const dirty = validateRepo(root, { tracked: () => true });
+  assert.equal(dirty.errors.length, 1);
+  assert.match(dirty.errors[0], /demo\/lessons\.local\.md: tracked by git/);
+});
+
+test('a repository that is not a git checkout is not a tracked file', () => {
+  const root = repo();
+  fs.writeFileSync(path.join(root, 'demo', 'lessons.local.md'), '# mine\n');
+  assert.equal(isTracked(root, 'demo'), false);
+});
+
+test('every skill in this repository points at both lesson files', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const names = skillDirs(root);
+  assert.ok(names.length > 0, 'no skills found at ' + root);
+  for (const name of names) {
+    const body = fs.readFileSync(path.join(root, name, 'SKILL.md'), 'utf8');
+    assert.match(
+      body,
+      /read \[lessons\.md\]\(lessons\.md\), and `lessons\.local\.md` if it exists\. Write every new lesson to `lessons\.local\.md`/,
+      name + '/SKILL.md does not point at both lesson files',
+    );
+  }
 });

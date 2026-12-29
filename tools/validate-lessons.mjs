@@ -5,6 +5,7 @@
 // and the field, so the message is the fix.
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 export const CAP_LINES = 30;
 export const SKILL_CAP_LINES = 150;
@@ -45,11 +46,34 @@ export function parseEntries(text) {
   return { entries, entryLineCount: entries.length ? entryLineCount : 0 };
 }
 
-export function checkSkill(root, name, { read = (p) => fs.readFileSync(p, 'utf8'), exists = fs.existsSync } = {}) {
+// A lessons.local.md is the user's own log. It is allowed to exist, and it must
+// never be tracked: a committed one hands the user's raw notes to everyone who
+// installs the repository, and collides on the next update.
+export function isTracked(root, name, { run = execFileSync } = {}) {
+  try {
+    const out = run('git', ['ls-files', '--error-unmatch', '--', `${name}/lessons.local.md`], {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return String(out).trim().length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function checkSkill(root, name, deps = {}) {
+  const read = deps.read || ((p) => fs.readFileSync(p, 'utf8'));
+  const exists = deps.exists || fs.existsSync;
+  const tracked = deps.tracked || ((rootDir, skillName) => isTracked(rootDir, skillName, deps));
   const errors = [];
   const warnings = [];
   const skillFile = path.join(root, name, 'SKILL.md');
   const lessonsFile = path.join(root, name, 'lessons.md');
+  const localFile = path.join(root, name, 'lessons.local.md');
+
+  if (exists(localFile) && tracked(root, name)) {
+    errors.push(`${name}/lessons.local.md: tracked by git, it is the user's private log and must stay ignored`);
+  }
 
   if (!exists(lessonsFile)) {
     errors.push(`${name}/lessons.md: missing`);

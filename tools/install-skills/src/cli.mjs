@@ -8,7 +8,7 @@ import { resolveRepo } from './repo.mjs';
 import { installSkill, verifySkill, findElsewhere } from './install.mjs';
 
 export function parseArgs(argv) {
-  const options = { target: null, agents: null, all: false, copy: false, list: false, yes: false, force: false, help: false };
+  const options = { target: null, agents: null, all: false, copy: false, update: false, list: false, yes: false, force: false, help: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const value = () => {
@@ -21,6 +21,7 @@ export function parseArgs(argv) {
     else if (arg === '--force') options.force = true;
     else if (arg === '--all') options.all = true;
     else if (arg === '--copy') options.copy = true;
+    else if (arg === '--update') options.update = true;
     else if (arg === '--list') options.list = true;
     else if (arg === '--yes' || arg === '-y') options.yes = true;
     else if (arg === '--agents') options.agents = value().split(',').map((s) => s.trim()).filter(Boolean);
@@ -117,9 +118,11 @@ export async function main(argv, { home = os.homedir(), ask = null } = {}) {
     const agent = agents[index];
     for (const skill of skills) {
       const target = path.join(agent.skillsPath, skill.name);
-      const result = installSkill({ sourceDir: skill.dir, targetPath: target, mode });
+      const result = installSkill({ sourceDir: skill.dir, targetPath: target, mode, update: options.update });
       const check = verifySkill(target);
-      const state = result.installed ? `installed (${mode})` : result.reason;
+      const state = result.updated
+        ? `updated (${mode}${result.preserved ? ', lessons.local.md kept' : ''})`
+        : (result.installed ? `installed (${mode})` : result.reason);
       if (check.ok) {
         console.log(`ok    ${agent.name}: ${skill.name} -> ${target} [${state}]`);
         continue;

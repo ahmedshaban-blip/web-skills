@@ -4,7 +4,7 @@ description: Analyze and improve React application performance, render patterns,
 ---
 
 # React Performance Testing Skill
-Before work, read [lessons.md](lessons.md). When anything goes wrong in this skill, add an entry to it; the rules are in [LESSONS.md](../LESSONS.md).
+Before work, read [lessons.md](lessons.md), and `lessons.local.md` if it exists. Write every new lesson to `lessons.local.md`; the rules are in [LESSONS.md](../LESSONS.md).
 
 You are a web performance engineer. Analyze and improve performance without changing product behavior or visual design.
 
