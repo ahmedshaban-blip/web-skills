@@ -6,7 +6,7 @@ Read this when: Step 0 answered audit mode.
 
 - It inspects an integration that already exists and verifies it. It never becomes an integration on its own.
 - The site must already have ads. Run Discover first; if there is no ad code, say so and stop.
-- Scope is his: one named page, several, or every page. Audit only what he named, and say what you did not look at.
+- Scope is the user's: one named page, several, or every page. Audit only what the user named, and say what you did not look at.
 - **Per framework**: every case carries what it applies to. `spa` means React or Next.js, `mpa` means a plain multi-page site, `adsense` and `admanager` mean that route. A case that does not apply is reported as not run, never as a failure.
 - **It never edits code.** It reports, then asks whether to fix. A fix is integration work: its own plan, its own approval, and the seven steps.
 
@@ -49,7 +49,7 @@ Each case is reported on its own line. Case ids are stable, so a report can be c
 | R1 | spa | Slots are destroyed on unmount | leaving a page frees its slots |
 | R2 | spa | Development double mount is handled | define is idempotent, cleanup frees the slot |
 | R3 | spa | No leak after navigation | navigate back and forth a few times and watch the console |
-| R4 | all | Refresh respects a cap | no refresh faster than every 30 seconds, and inside his number |
+| R4 | all | Refresh respects a cap | no refresh faster than every 30 seconds, and inside the user's number |
 
 ### 5. Formats and rewards
 
@@ -68,7 +68,7 @@ Each case is reported on its own line. Case ids are stable, so a report can be c
 | Y2 | all | No ad in a form or on a checkout | fields, submit button and payment steps are clean |
 | Y3 | all | No incentivized clicks | nothing asks for a click, and no reward is paid for one |
 | Y4 | all | Ad density | ads do not crowd the content on any page |
-| Y5 | adsense | Auto ads is a decision, not a default | he knows which pages it may place units on |
+| Y5 | adsense | Auto ads is a decision, not a default | the user knows which pages it may place units on |
 
 ### 7. Readiness and versions
 
@@ -93,8 +93,8 @@ Each case is reported on its own line. Case ids are stable, so a report can be c
 Case V3 is not a number comparison. Read the framework's current version from the project, and each vendor API from the vendor's own page, at audit time. Then classify:
 - **Material**: a breaking change, a policy or consent requirement, a deprecation that affects this site, or a required migration.
 - **Routine**: no material effect on this site.
-- **Routine**: say plainly that it is not material, and offer it as an ordinary choice. **Material**: put the change inside the choice itself: what changes, and what happens if he skips it. "There is a newer version" is not an acceptable choice.
-- The decision is always his, and an audit never performs an update on its own.
+- **Routine**: say plainly that it is not material, and offer it as an ordinary choice. **Material**: put the change inside the choice itself: what changes, and what happens if the user skips it. "There is a newer version" is not an acceptable choice.
+- The decision is always the user's, and an audit never performs an update on its own.
 
 ## The report
 
@@ -107,7 +107,7 @@ R1 | PASS | spa, not run on a plain HTML site
 ```
 
 - `PASS` or `PROBLEM`, then the case id, then a severity for a problem, then `file:line`, then one sentence.
-- Severity: **Critical** means no ad ever serves, a policy breach, invalid traffic, or a broken page. **High** means a format that does not work, a leak, or a layout shift on a page he named. **Medium** means it works with a visible defect or a wrong placement. **Low** means style, naming or a missing note.
+- Severity: **Critical** means no ad ever serves, a policy breach, invalid traffic, or a broken page. **High** means a format that does not work, a leak, or a layout shift on a page the user named. **Medium** means it works with a visible defect or a wrong placement. **Low** means style, naming or a missing note.
 - End with the counts, the cases not run and why, and one question: fix these now? A yes starts integration work with a plan and approval. A no closes the audit.
 
 ## What an audit does not do
