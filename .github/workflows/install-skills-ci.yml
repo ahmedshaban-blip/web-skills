@@ -1,0 +1,35 @@
+name: install-skills
+
+# The cross-agent installer is a Node CLI with no dependencies; its tests are
+# the pure parts: detection, selection, link versus copy, and verification.
+
+on:
+  push:
+    paths:
+      - "tools/install-skills/**"
+      - ".github/workflows/install-skills-ci.yml"
+  pull_request:
+    paths:
+      - "tools/install-skills/**"
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: node ${{ matrix.node }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022, macos-14]
+        node: ["20", "22"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Run the tests
+        shell: bash
+        run: node --test tools/install-skills/test/*.test.mjs
+      - name: The CLI answers on this machine
+        shell: bash
+        run: node tools/install-skills/install-skills.mjs . --list

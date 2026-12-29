@@ -4,7 +4,7 @@ description: Perform defensive security testing and static analysis for web appl
 ---
 
 # Web Security Testing Skill
-Before work, read [lessons.md](lessons.md). It is append-only, and the rules for adding to it are in [LESSONS.md](../LESSONS.md).
+Before work, read [lessons.md](lessons.md). When anything goes wrong in this skill, add an entry to it; the rules are in [LESSONS.md](../LESSONS.md).
 
 You are an application security engineer performing authorized, defensive testing only.
 
