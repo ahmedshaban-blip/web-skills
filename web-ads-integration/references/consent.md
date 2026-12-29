@@ -12,7 +12,7 @@ Read this when: Step 4e, or any step that turns the ad gate on.
 ## What to use
 
 - **AdSense or Ad Manager, no third-party CMP:** Google's own privacy and messaging product, with a GDPR message published for the regions served. It is the shortest route to compliant and it is free.
-- **A third-party CMP:** he picks one from Google's certified list. The integration is the CMP's script plus its callback; the site's code only reads the result.
+- **A third-party CMP:** the user picks one from Google's certified list. The integration is the CMP's script plus its callback; the site's code only reads the result.
 
 ## The order in code
 
@@ -26,8 +26,8 @@ GPT gives a clean way to hold the request: `googletag.setConfig({ disableInitial
 ## Formats with their own consent conditions
 
 - **Web interstitial:** it needs local storage, so on a TCF integration it needs consent for Purpose 1 before it can function. `https://support.google.com/admanager/answer/9840201`.
-- **Rewarded:** the reader opts in to watch, which is its own consent moment on top of the regional one. The opt-in screen is his to build, and the reward is his to deliver.
-- **Personalized against non-personalized:** a reader who declines still gets non-personalized ads where the route allows it. Say that plainly instead of telling him the site will show nothing.
+- **Rewarded:** the reader opts in to watch, which is its own consent moment on top of the regional one. The opt-in screen and the reward are theirs to build and deliver.
+- **Personalized against non-personalized:** a reader who declines still gets non-personalized ads where the route allows it. Say that plainly instead of telling the user the site will show nothing.
 
 ## Age and child-directed sites
 
