@@ -4,7 +4,7 @@ description: "Audit or optimize the performance of a web app, and prove every ca
 ---
 
 # Web Performance Optimization
-Before work, read [lessons.md](lessons.md). It is append-only, and the rules for adding to it are in [LESSONS.md](../LESSONS.md).
+Before work, read [lessons.md](lessons.md). When anything goes wrong in this skill, add an entry to it; the rules are in [LESSONS.md](../LESSONS.md).
 
 A mode gate, a scope, one detection pass, an audit, a report, an approval. Never skip a gate, never report a symptom as a cause, and check each completion criterion before moving on.
 

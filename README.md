@@ -14,6 +14,16 @@ Each skill is a folder containing a `SKILL.md` (the agent-skills format) plus wh
 
 Keep the folder name. Several skills resolve files relative to their own directory (`<skill-dir>/scripts/...`), so renaming or flattening a skill folder breaks it. A skill that needs Python or Node says so in its own Requires line below.
 
+### Install them all at once
+
+`tools/install-skills/` is a small Node CLI with no dependencies. It finds the agents installed on this machine, shows the skills path each one reads before anything is written, lets you pick several or all of them, installs as a link or a copy, and then verifies the skill is readable at that path.
+
+```bash
+node tools/install-skills/install-skills.mjs ahmedshaban-blip/web-skills
+```
+
+Details, the agent table with the documentation each path comes from, and the flags: [`tools/install-skills/README.md`](tools/install-skills/README.md).
+
 ## CI
 
 Carried over from the source repo and pointed at the same paths, which are still at the repo root here:
