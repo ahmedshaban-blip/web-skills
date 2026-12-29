@@ -14,7 +14,7 @@ Read this when: Step 6 writes an adapter or a page, and always before wiring a t
 - A rewarded trigger calls the rewarded path and nothing else. Never route a reward through an interstitial: the ad does not show and the granted event never fires.
 - The reward fires from the slot's granted event, once. Guard it, so a repeat event cannot grant twice.
 - `defineOutOfPageSlot` can return null on a page that does not support the format, so check it before you do anything else with it.
-- The walkthrough lists the exact call for each format he picked, copied from the code that was written.
+- The walkthrough lists the exact call for each format the user picked, copied from the code that was written.
 
 ## Reserve the height before the ad fills
 
@@ -37,7 +37,7 @@ Read this when: Step 6 writes an adapter or a page, and always before wiring a t
 - Load the tag with `next/script`. `afterInteractive` is the default and is right for the vendor tag; `beforeInteractive` is only for a tag that has to exist before hydration.
 - Do not render the ad element's content on the server. Render the wrapper with its reserved height and let the client fill it, so hydration does not produce a mismatch and the layout does not move.
 - Mount the tag once, in the layout, not in a component that unmounts on navigation.
-- The app router and the pages router put that layout in different files. Ask which one he is on before writing it.
+- The app router and the pages router put that layout in different files. Ask which one the user is on before writing it.
 
 ## Plain HTML/CSS/JS
 
@@ -48,7 +48,7 @@ Read this when: Step 6 writes an adapter or a page, and always before wiring a t
 ## On every framework
 
 - **Route change:** destroy the slots the old page owned. A slot bound to a removed element throws, and the next page's slot then fails with it.
-- **Refresh:** Google's guidance is not to refresh more often than every 30 seconds, and only where the slot is viewable. His cap decides; this file does not set one.
+- **Refresh:** Google's guidance is not to refresh more often than every 30 seconds, and only where the slot is viewable. The user's cap decides; this file does not set one.
 - **Lazy loading:** below-the-fold slots can wait for an intersection observer. Above-the-fold slots request early, and they are the ones worth the priority.
 - **Ad blockers:** an empty container collapses. Never leave a gap where an ad was blocked, and never hide the slot in a way that looks like a site error.
 - **Offline:** the tag fails, the page carries on, and the reader's action still runs.
