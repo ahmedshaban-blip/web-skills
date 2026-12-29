@@ -1,0 +1,70 @@
+name: web-ads-integration
+
+# The skill is guidance, so its tests check the things that break a reader or an
+# integration: frontmatter, links that point at files that exist, the routing
+# costs it states, a file that outgrew the house limit, and the rules this skill
+# exists for (the mode gate, the framework choice, one route per format, the
+# consent gate, the single loader, slot cleanup, the reserved height, no pinned
+# versions, honest scope, and the audit cases per framework and per route).
+
+on:
+  push:
+    paths:
+      - "web-ads-integration/**"
+      - ".github/workflows/web-ads-integration-ci.yml"
+  pull_request:
+    paths:
+      - "web-ads-integration/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: py${{ matrix.python }}
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: frontmatter, links, routing costs, versions, house rules
+        working-directory: web-ads-integration
+        run: python3 -m unittest discover -s tests -v
+
+  proof:
+    name: the page map finds the pages
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: A Next.js app maps its routes and marks the candidates
+        working-directory: web-ads-integration
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, subprocess, sys, tempfile
+          root = pathlib.Path(tempfile.mkdtemp())
+          (root / "app" / "blog").mkdir(parents=True)
+          (root / "package.json").write_text('{"dependencies": {"next": "x"}}')
+          (root / "app" / "page.tsx").write_text("// home\n" * 30)
+          (root / "app" / "blog" / "page.tsx").write_text("// feed\n")
+          out = subprocess.run([sys.executable, "scripts/page_map.py", "--root", str(root)],
+                               capture_output=True, text=True, check=True)
+          data = json.loads(out.stdout)
+          assert data["framework"] == "next", data
+          assert sorted(p["route"] for p in data["pages"]) == ["/", "/blog"], data
+          assert [p for p in data["pages"] if p["route"] == "/blog"][0]["kind"] == "feed", data
+          print("page map ok")
+          PY
+      - name: A plain site with no pages is not a crash
+        working-directory: web-ads-integration
+        run: |
+          empty=$(mktemp -d)
+          python3 scripts/page_map.py --root "$empty" | grep -q '"pages":\[\]'

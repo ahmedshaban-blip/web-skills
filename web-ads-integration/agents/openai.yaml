@@ -1,0 +1,4 @@
+interface:
+  display_name: "Web Ads Integration"
+  short_description: "Integrate ads, or audit an existing integration"
+  default_prompt: "Use $web-ads-integration: ask integration or audit first, then the framework (React, Next.js, plain HTML), then follow the steps in order with the vendor tag loaded once, consent before any request, one slot per element, and no pinned versions."

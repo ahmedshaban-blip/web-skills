@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- The one plain HTML example, AdSense route. Copy the head block and one
+     slot block per placement. For Ad Manager the markup is the same: swap the
+     head tag for the GPT library and let the core define and display the slot.
+
+     A multi-page site loads the tag once per page. That is the rule with a
+     page boundary, not an exception. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Article</title>
+
+    <!-- The site-level tag, once, in the head. Google serves it; never copy
+         the file into the repo. -->
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ADSENSE-CLIENT-FROM-PREREQUISITES"
+      crossorigin="anonymous"
+    ></script>
+
+    <style>
+      /* One value per format, set in the site's tokens and reserved before
+         any ad exists. */
+      .ad-slot { min-height: var(--ad-slot-height, 0); overflow: hidden; }
+      /* An unfilled or blocked slot collapses instead of leaving a gap. */
+      .ad-slot:empty { min-height: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Article</h1>
+      <p>Content the reader came for.</p>
+
+      <!-- One slot, one push. The client and slot values come from
+           prerequisites.md; an empty or invented value stops the run. -->
+      <div class="ad-slot" data-placement="article-end">
+        <ins
+          class="adsbygoogle"
+          style="display:block"
+          data-ad-client="ADSENSE-CLIENT-FROM-PREREQUISITES"
+          data-ad-slot="AD-SLOT-FROM-PREREQUISITES"
+          data-ad-format="auto"
+          data-full-width-responsive="true"
+        ></ins>
+        <script>
+          (adsbygoogle = window.adsbygoogle || []).push({});
+        </script>
+      </div>
+
+      <p>More content.</p>
+    </main>
+  </body>
+</html>
