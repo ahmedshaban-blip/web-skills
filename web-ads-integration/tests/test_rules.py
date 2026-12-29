@@ -70,7 +70,7 @@ class ExampleTest(unittest.TestCase):
             self.assertIsNone(REAL_ID.search(read(page)), "%s carries a real-looking id" % page.name)
 
     def test_an_example_does_not_invent_a_unit(self):
-        self.assertTrue("ask him, do not invent one" in read(EXAMPLES / "ads_core.js"))
+        self.assertTrue("ask the user, do not invent one" in read(EXAMPLES / "ads_core.js"))
 
 
 class HonestScopeTest(unittest.TestCase):
@@ -106,9 +106,9 @@ class HonestScopeTest(unittest.TestCase):
 class CapTest(unittest.TestCase):
     def test_the_caps_are_his_choice(self):
         skill = read(SKILL)
-        self.assertTrue("Refresh and frequency caps are his numbers" in skill)
+        self.assertTrue("Refresh and frequency caps are the user's numbers" in skill)
         body = read(REF_DIR / "frameworks.md")
-        self.assertTrue("His cap decides" in body)
+        self.assertTrue("The user's cap decides" in body)
         self.assertFalse("recommend" in body.lower())
 
     def test_google_own_floor_is_stated(self):
