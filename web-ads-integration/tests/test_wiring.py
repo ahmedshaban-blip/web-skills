@@ -142,7 +142,7 @@ class FrameworkRuleTest(unittest.TestCase):
 
     def test_the_whole_example_set_is_there(self):
         names = sorted(p.name for p in EXAMPLES.iterdir())
-        self.assertEqual(names, ["admanager_route.js", "ads_core.js", "ads_diag.js", "ads_gate.js",
+        self.assertEqual(names, ["admanager_route.js", "ads_block_detect.js", "ads_core.js", "ads_diag.js", "ads_gate.js",
                                  "ads_show.js", "adsense_route.js", "aps_bids.js", "ezoic_route.js",
                                  "house_route.js", "html_ads.html", "next_ads.jsx", "react_ads.jsx"])
 

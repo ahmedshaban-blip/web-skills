@@ -108,6 +108,7 @@ jobs:
           node tests/js/smoke.mjs
           node tests/js/smoke_networks.mjs
           node tests/js/smoke_no_show.mjs
+          node tests/js/smoke_block_detect.mjs
       - name: scaffold a Next.js app around the samples
         run: |
           mkdir site && cd site
