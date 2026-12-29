@@ -56,6 +56,18 @@ class Element {
     if (this.parentNode) this.parentNode.removeChild(this);
   }
 
+  // The box the room check measures. A slot with no width is the one AdSense
+  // refuses, so the stub lets a scenario set it.
+  getBoundingClientRect() {
+    const box = this.box || { width: 300, height: 250 };
+    return { width: box.width, height: box.height, top: 0, left: 0, right: box.width, bottom: box.height };
+  }
+
+  contains(node) {
+    if (node === this) return true;
+    return this.children.some((child) => child.contains && child.contains(node));
+  }
+
   replaceChildren(...nodes) {
     this.children.slice().forEach((child) => this.removeChild(child));
     nodes.forEach((node) => this.appendChild(node));

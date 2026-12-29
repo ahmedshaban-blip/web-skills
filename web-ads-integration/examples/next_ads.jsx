@@ -28,12 +28,22 @@ export function AdSlot({ placement, format = 'display', sizes = undefined, apsSi
 
   useEffect(() => {
     const element = ref.current;
-    if (!element || !adsCore.canRequestAds()) return undefined;
+    if (!element) return undefined;
 
-    adsCore.define(placement, format, element, { sizes, onReward });
-    adsCore.show(placement);
+    // The gate can open after hydration, so the core keeps the request and
+    // replays it, and this builds again when it does. A navigation that
+    // remounts the slot destroys the old one in the cleanup below.
+    const build = () => {
+      adsCore.define(placement, format, element, { sizes, onReward });
+      adsCore.show(placement);
+    };
+    build();
+    const stop = adsCore.onReady(build);
 
-    return () => adsCore.destroy(placement);
+    return () => {
+      stop();
+      adsCore.destroy(placement);
+    };
   }, [placement, format, sizes, onReward]);
 
   return (

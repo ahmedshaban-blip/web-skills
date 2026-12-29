@@ -38,16 +38,22 @@ const element = document.createElement('div');
 element.id = 'ad-slot-article-end';
 document.body.appendChild(element);
 
-// Before consent nothing is defined and nothing is requested.
-assert.equal(core.define('article-end', 'display', element), null, 'a slot was defined before consent');
-assert.equal(core.show('article-end'), false, 'a request went out before consent');
+// Before consent nothing is defined and nothing is requested, and the request
+// is kept rather than dropped: that is the difference between an ad that
+// appears late and one that never appears.
+const queued = core.define('article-end', 'display', element);
+assert.equal(queued.pending, true, 'a request made before consent was dropped instead of queued');
+assert.equal(core.show('article-end'), true, 'a show before consent was dropped');
 assert.equal(gpt.defineSlot.length, 0, 'defineSlot ran before consent');
-ok('nothing is defined or requested before consent');
+ok('a request made before consent is queued, not dropped');
 
 core.setConsent(true);
+assert.equal(gpt.defineSlot.length, 0, 'a slot was defined before the tag was ready');
 core.loadTag();
 assert.ok(document.head.children.some((child) => child.src.includes('securepubads.g.doubleclick.net')), 'the GPT tag did not load');
-ok('the route loads its own tag, once');
+assert.equal(gpt.defineSlot.length, 1, 'the queued slot was not replayed when the gate opened');
+assert.equal(gpt.display.length, 1, 'the queued show was not replayed when the gate opened');
+ok('the route loads its own tag once, and the gate opening replays the queue');
 
 const slot = core.define('article-end', 'display', element);
 assert.equal(gpt.defineSlot.length, 1, 'defineSlot did not run');
@@ -68,7 +74,7 @@ ok('define is idempotent per placement');
 
 core.show('article-end');
 await tick();
-assert.equal(gpt.display.length, 1, 'display did not run');
+assert.equal(gpt.display.length, 1, 'display ran twice for one slot');
 assert.equal(gpt.refresh.length, 0, 'a refresh went out with no bid registered');
 ok('show displays the slot and refreshes nothing when no bid is registered');
 

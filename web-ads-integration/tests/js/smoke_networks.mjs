@@ -107,8 +107,10 @@ const fresh = (id) => {
   assert.equal(link.tagName, 'A', 'the house creative is not a link');
   assert.equal(link.rel, 'sponsored noopener', 'the house creative is not labelled as sponsored');
   assert.equal(link.children[0].tagName, 'IMG', 'the house creative has no image');
+  // One request per slot is the rule; asking again is refresh(), which is what
+  // a house route re-runs to pick up the next creative.
   creative = {};
-  core.show('article-end');
+  core.refresh('article-end');
   await tick();
   assert.equal(element.children.length, 0, 'an unfilled house slot left markup behind');
   ok('house: renders the site\'s creative, collapses when there is no fill');
