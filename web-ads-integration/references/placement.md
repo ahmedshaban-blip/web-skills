@@ -28,7 +28,7 @@ This phase is where a token budget disappears. Keep it to one pass:
 
 ## The rules behind the table
 
-- **Rewarded** only where there is something real to unlock, and only with an opt-in screen he owns. Never on a page with nothing to unlock.
+- **Rewarded** only where there is something real to unlock, and only with an opt-in screen the user owns. Never on a page with nothing to unlock.
 - **Web interstitial** at a natural break, never on the first navigation of a session, never on every click.
 - **Display** where there is stable space, and never over content or a control.
 - **In-feed** in a feed whose layout can absorb an ad-shaped item, at a stable index.
@@ -49,6 +49,6 @@ A three column table, then wait:
 
 - The third column carries the real trigger for anything that is not a static unit: the reader action that comes before it.
 - A rewarded row names the reward, not only the format.
-- Under the table, one line: the pages deliberately left without ads and the reason, so he sees they were a decision and not an omission.
+- Under the table, one line: the pages deliberately left without ads and the reason, so the user sees they were a decision and not an omission.
 - Terse on purpose. This is the approval artifact and has to read in one glance, not a report.
-- **Wait for approval.** No ad code is written before he approves it, and the implementation plan in Step 5 builds on it.
+- **Wait for approval.** No ad code is written before the user approves it, and the implementation plan in Step 5 builds on it.
