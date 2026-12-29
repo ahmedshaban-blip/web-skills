@@ -1,23 +1,15 @@
 <!doctype html>
-<!-- The one plain HTML example, AdSense route. Copy the head block and one
-     slot block per placement. For Ad Manager the markup is the same: swap the
-     head tag for the GPT library and let the core define and display the slot.
+<!-- The one plain HTML example. Copy the head block, one slot block per
+     placement, and the module at the end.
 
-     A multi-page site loads the tag once per page. That is the rule with a
-     page boundary, not an exception. -->
+     The route file decides which tag loads: this page imports the AdSense
+     route. Swap that one import for admanager_route.js, ezoic_route.js or
+     house_route.js and the rest of the page stays as it is. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Article</title>
-
-    <!-- The site-level tag, once, in the head. Google serves it; never copy
-         the file into the repo. -->
-    <script
-      async
-      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ADSENSE-CLIENT-FROM-PREREQUISITES"
-      crossorigin="anonymous"
-    ></script>
 
     <style>
       /* One value per format, set in the site's tokens and reserved before
@@ -32,23 +24,32 @@
       <h1>Article</h1>
       <p>Content the reader came for.</p>
 
-      <!-- One slot, one push. The client and slot values come from
-           prerequisites.md; an empty or invented value stops the run. -->
-      <div class="ad-slot" data-placement="article-end">
-        <ins
-          class="adsbygoogle"
-          style="display:block"
-          data-ad-client="ADSENSE-CLIENT-FROM-PREREQUISITES"
-          data-ad-slot="AD-SLOT-FROM-PREREQUISITES"
-          data-ad-format="auto"
-          data-full-width-responsive="true"
-        ></ins>
-        <script>
-          (adsbygoogle = window.adsbygoogle || []).push({});
-        </script>
-      </div>
+      <!-- One element per placement, with the id the core needs. -->
+      <div class="ad-slot" id="ad-slot-article-end" data-placement="article-end"></div>
 
       <p>More content.</p>
     </main>
+
+    <script type="module">
+      import { adsCore } from './ads_core.js';
+      // Registers the route. Import exactly one route file.
+      import './adsense_route.js';
+
+      // Values from prerequisites.md. A missing one throws, by design.
+      adsCore.configure({
+        units: { 'inarticle:article-end': 'AD-SLOT-FROM-PREREQUISITES' },
+        route: { client: 'ADSENSE-CLIENT-FROM-PREREQUISITES' },
+      });
+
+      // The consent platform calls this from its callback, and nothing is
+      // defined or requested before it. With Google's own message the call
+      // goes in its callback; with a third-party CMP, in theirs.
+      window.onConsentResolved = () => {
+        adsCore.loadTag();
+        adsCore.setConsent(true);
+        adsCore.define('article-end', 'inarticle', document.getElementById('ad-slot-article-end'));
+        adsCore.show('article-end');
+      };
+    </script>
   </body>
 </html>

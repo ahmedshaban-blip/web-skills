@@ -3,9 +3,16 @@ name: web-ads-integration
 # The skill is guidance, so its tests check the things that break a reader or an
 # integration: frontmatter, links that point at files that exist, the routing
 # costs it states, a file that outgrew the house limit, and the rules this skill
-# exists for (the mode gate, the framework choice, one route per format, the
-# consent gate, the single loader, slot cleanup, the reserved height, no pinned
-# versions, honest scope, and the audit cases per framework and per route).
+# exists for (the mode gate, the framework choice, the network choice and its
+# shapes, one route file per network, one call per format, the consent gate, the
+# single loader, slot cleanup, the reserved height, no pinned versions, honest
+# scope, and the audit cases per framework and per route).
+#
+# The samples job is the one that proves the code, not the prose: every example
+# is run under node against a stub of the documented GPT, APS and Ezoic surfaces,
+# then copied into a real Next.js app and type-checked against Google's own GPT
+# types. It is blocking on purpose: a sample an agent copies into a site must
+# work, and a broken one is a defect in this skill.
 
 on:
   push:
@@ -70,3 +77,101 @@ jobs:
         run: |
           empty=$(mktemp -d)
           python3 scripts/page_map.py --root "$empty" | grep -q '"pages":\[\]'
+
+  samples:
+    name: the ads code samples an agent copies into a site
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    # Every example is meant to be copied into a site unchanged, so every one is
+    # checked here: the core, the four route files and the APS bid file are run
+    # under node against the documented API surfaces, and the React and Next
+    # components are built by a real Next.js build.
+    #
+    # No version is pinned in the install lines, on purpose: the job resolves the
+    # current release of Next, React and Google's GPT types on every run, so a
+    # breaking change turns this red with no change in this repo. That is
+    # intended: it is the only thing that catches a sample written against an API
+    # that has moved, and the fix is to update the sample, not to pin it.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: node parses every example
+        working-directory: web-ads-integration
+        run: |
+          for file in examples/*.js; do node --check "$file"; done
+          echo "every .js example parses"
+      - name: the examples run against the documented API surfaces
+        working-directory: web-ads-integration
+        run: |
+          node tests/js/smoke.mjs
+          node tests/js/smoke_networks.mjs
+      - name: scaffold a Next.js app around the samples
+        run: |
+          mkdir site && cd site
+          npm init -y
+          npm install next react react-dom
+          npm install --save-dev typescript @types/react @types/react-dom @types/google-publisher-tag
+          mkdir -p app ads
+          cp ../web-ads-integration/examples/*.js ads/
+          cp ../web-ads-integration/examples/*.jsx ads/
+          cat > tsconfig.json <<'JSON'
+          {
+            "compilerOptions": {
+              "target": "ES2020",
+              "lib": ["dom", "dom.iterable", "esnext"],
+              "allowJs": true,
+              "checkJs": true,
+              "skipLibCheck": true,
+              "strict": false,
+              "noEmit": true,
+              "esModuleInterop": true,
+              "module": "esnext",
+              "moduleResolution": "bundler",
+              "resolveJsonModule": true,
+              "isolatedModules": true,
+              "jsx": "preserve",
+              "incremental": true,
+              "types": ["google-publisher-tag"]
+            },
+            "include": ["ads/**/*.js", "ads/**/*.jsx", "app/**/*.tsx", "next-env.d.ts"],
+            "exclude": ["node_modules"]
+          }
+          JSON
+          cat > app/layout.tsx <<'TSX'
+          import { AdTag } from '../ads/next_ads';
+
+          export default function Layout({ children }: { children: React.ReactNode }) {
+            return (
+              <html lang="en">
+                <body>
+                  <AdTag />
+                  {children}
+                </body>
+              </html>
+            );
+          }
+          TSX
+          cat > app/page.tsx <<'TSX'
+          'use client';
+
+          import '../ads/admanager_route';
+          import { adsCore } from '../ads/ads_core';
+          import { AdSlot } from '../ads/next_ads';
+
+          adsCore.configure({
+            units: { 'display:article-end': 'article-end' },
+            route: { networkCode: 'NETWORK-CODE-FROM-PREREQUISITES' },
+          });
+
+          export default function Page() {
+            return <AdSlot placement="article-end" format="display" sizes={[[300, 250]]} />;
+          }
+          TSX
+      - name: type-check the samples against Google's own GPT types
+        working-directory: site
+        run: npx tsc --noEmit
+      - name: the Next.js app builds with the samples in it
+        working-directory: site
+        run: npx next build

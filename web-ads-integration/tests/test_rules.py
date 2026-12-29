@@ -46,22 +46,26 @@ class NoPinnedVersionTest(unittest.TestCase):
 
 
 class ExampleTest(unittest.TestCase):
-    ALLOWED = ("react", "next/script")
+    ALLOWED = ("react",)
 
     def test_examples_import_only_the_framework_and_each_other(self):
         for page in sorted(EXAMPLES.iterdir()):
             for line in read(page).splitlines():
                 if not line.strip().startswith("import "):
                     continue
-                target = line.split("from")[-1].strip().strip(";").strip("'\"")
+                if "from" in line:
+                    target = line.split("from")[-1].strip().strip(";").strip("'\"")
+                else:
+                    target = line.split("'")[1] if "'" in line else line
                 if target.startswith(".") or target in self.ALLOWED:
                     continue
                 self.fail("%s imports %s" % (page.name, target))
 
     def test_the_tag_comes_from_google(self):
-        body = read(EXAMPLES / "ads_core.js")
-        self.assertIn("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js", body)
-        self.assertIn("https://securepubads.g.doubleclick.net/tag/js/gpt.js", body)
+        self.assertIn("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js",
+                      read(EXAMPLES / "adsense_route.js"))
+        self.assertIn("https://securepubads.g.doubleclick.net/tag/js/gpt.js",
+                      read(EXAMPLES / "admanager_route.js"))
         for page in EXAMPLES.iterdir():
             self.assertNotIn("cdn.jsdelivr", read(page), page.name)
 
@@ -76,9 +80,12 @@ class ExampleTest(unittest.TestCase):
 class HonestScopeTest(unittest.TestCase):
     def test_each_route_says_what_ships(self):
         body = read(REF_DIR / "decisions.md")
-        self.assertGreaterEqual(body.count("no implementation ships"), 2)
-        for name in ("Ezoic", "Mediavine", "Raptive", "Amazon Publisher"):
+        for name in ("Ezoic", "Mediavine", "Raptive", "Amazon Publisher", "Criteo", "OpenX"):
             self.assertTrue(name in body, "decisions.md is missing %s" % name)
+        self.assertGreaterEqual(body.count("no file"), 2)
+        networks = read(REF_DIR / "networks.md")
+        self.assertTrue("Networks that ship no code here" in networks)
+        self.assertTrue("Open Bidding" in networks)
 
     def test_adsense_limits_are_stated(self):
         body = read(REF_DIR / "decisions.md")
@@ -99,8 +106,8 @@ class HonestScopeTest(unittest.TestCase):
 
     def test_the_skill_says_it_out_loud(self):
         skill = read(SKILL)
-        self.assertTrue("no implementation ships" in skill)
-        self.assertTrue("labelled as planned" in skill)
+        self.assertTrue("Every named network ships code" in skill)
+        self.assertTrue("A format is the route's limit, not the network's" in skill)
 
 
 class CapTest(unittest.TestCase):

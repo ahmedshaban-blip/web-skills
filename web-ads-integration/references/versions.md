@@ -35,6 +35,12 @@ Do not trust these from memory. Re-read them for the version you found.
 - The script component's loading strategies, if the user is on Next.js.
 - The framework's client boundary and its effect cleanup, which is where a slot leak comes from.
 
+## A route or a package whose own page says beta
+
+- Read the vendor's page and quote its own word. Amazon's Web SDK documentation describes that SDK as beta, and the plan, the walkthrough and `prerequisites.md` carry that word next to it.
+- Name the alternative beside it: a direct line item in Ad Manager, or the same demand through Open Bidding. A beta integration is the user's choice with the fact in front of them.
+- A managed network's door moves: a traffic or revenue floor read today is not a floor to repeat next month. Read the page again before quoting a number, and never quote one from this skill.
+
 ## A dependency that fails the check
 
 Say so and stop. Do not pin an older major to keep a remembered snippet working, and do not build on a community wrapper whose own page is unmaintained.

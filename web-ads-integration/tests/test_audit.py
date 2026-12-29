@@ -8,7 +8,7 @@ SKILL_DIR = Path(__file__).resolve().parents[1]
 SKILL = SKILL_DIR / "SKILL.md"
 AUDIT = SKILL_DIR / "references" / "audit.md"
 
-GROUPS = [("S", 4), ("C", 5), ("L", 5), ("R", 4), ("F", 4), ("Y", 5), ("V", 4), ("X", 4)]
+GROUPS = [("S", 4), ("C", 5), ("L", 5), ("R", 4), ("F", 4), ("Y", 5), ("V", 4), ("X", 4), ("N", 5)]
 APPLIES = {"all", "spa", "mpa", "adsense", "admanager"}
 
 
@@ -42,12 +42,12 @@ class CaseTest(unittest.TestCase):
         self.assertEqual(len(ids), sum(count for _, count in GROUPS))
         self.assertEqual(len(ids), len(set(ids)), "a case id is repeated")
 
-    def test_the_eight_groups_are_there(self):
+    def test_the_nine_groups_are_there(self):
         heads = re.findall(r"^### \d+\. (.+)$", read(AUDIT), re.M)
-        self.assertEqual(len(heads), 8)
+        self.assertEqual(len(heads), 9)
         for name in ("Script and units", "Consent", "Layout", "Routing and lifecycle",
                      "Formats and rewards", "Policy", "Readiness and versions",
-                     "Failure and proof"):
+                     "Failure and proof", "Networks and mediation"):
             self.assertTrue(name in heads, "missing group: %s" % name)
 
 
