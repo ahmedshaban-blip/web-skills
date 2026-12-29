@@ -12,7 +12,7 @@ Read this when: Step 0 answered audit mode.
 
 ## The cases
 
-Each case is reported on its own line. Case ids are stable, so a report can be compared with the next audit.
+Each case is reported on its own line. Case ids are stable, so a report can be compared with the next audit. Run `python3 scripts/preflight.py --root .` before the cases below: it answers the code side, one line per case in `no-show.md`, and the cases here are the browser side.
 ### 1. Script and units
 
 | Id | Applies to | Case | How to check |
@@ -97,6 +97,17 @@ Each case is reported on its own line. Case ids are stable, so a report can be c
 | N3 | admanager | Partners are inside Ad Manager | no partner script in the page, and the partners appear in the network and in ads.txt |
 | N4 | all | No second auction | no wrapper, no second network's tag, and no Ezoic next to GPT or AdSense |
 | N5 | all | A beta or invitation-only product is named as such | the report says so where it applies |
+
+### 10. Why nothing renders
+
+| Id | Applies to | Case | How to check |
+|---|---|---|---|
+| W1 | all | An early request is queued, not dropped | a slot defined before the gate opens shows `queued` then `replayed` in the log |
+| W2 | all | Every slot says why it did not render | `adsCore.diagnose()` has a line per slot, and a reason on the empty ones |
+| W3 | all | A tag that never arrives is named | blocking the tag leaves `tag failed` in the log, not a silent page |
+| W4 | spa | The slot rebuilds when the gate opens | the component subscribes to `onReady` instead of asking once on mount |
+| W5 | admanager | An empty render is read from the tag | `slotRenderEnded` is listened to, and `isEmpty` is reported as empty |
+| W6 | all | The pre-flight was run | its output is in the report, and every FAIL is fixed or named with why |
 
 ## Version updates
 

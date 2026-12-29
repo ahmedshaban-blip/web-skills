@@ -1,6 +1,6 @@
 ---
 name: web-ads-integration
-description: "Integrate ads into a web app, or audit an integration that already exists. Use when the user wants to add, configure or monetize ads on a site: Google Ad Manager with Open Bidding, Google AdSense, Amazon Publisher Services, Ezoic or a house ad server on React.js, Next.js or plain HTML/CSS/JS, with display, in-feed, in-article, native, multiplex, anchor, vignette, web interstitial or rewarded units, plus consent and ads.txt. It opens with a mode gate (integration, or an audit of an existing one), then a framework choice, then a network, then an intensity level. Every network it names ships a route file or a bid file, each route declares the formats it serves, and no version is pinned: each is read from the project and the vendor page at run time. It says where the web differs from mobile: AdSense has no test ad units and no rewarded format, site approval gates serving, the interstitial equivalent is a vignette or an Ad Manager web interstitial, and App Open is an app format with no web equivalent."
+description: "Integrate ads into a web app, or audit an integration that already exists. Use when the user wants to add, configure or monetize ads on a site: Google Ad Manager with Open Bidding, Google AdSense, Amazon Publisher Services, Ezoic or a house ad server on React.js, Next.js or plain HTML/CSS/JS, with display, in-feed, in-article, native, multiplex, anchor, vignette, web interstitial or rewarded units. It opens with a mode gate, then a framework, a network and an intensity level. Every network it names ships a route file or a bid file, each route declares the formats it serves, and no version is pinned: each is read from the project and the vendor page at run time. Every cause of an ad not appearing is prevented in the code and checked by a pre-flight. It says where the web differs from mobile: AdSense has no test ad units and no rewarded format, site approval gates serving, the interstitial equivalent is a vignette or an Ad Manager web interstitial, and App Open is an app format with no web equivalent."
 ---
 
 # Web Ads Integration
@@ -93,7 +93,7 @@ In this order, from the approved plan.
 
 1. **The route file.** One: `examples/adsense_route.js`, `examples/admanager_route.js`, `examples/ezoic_route.js` or `examples/house_route.js`. It owns its tag, and its `loadTag` is the only place a script element is created.
 2. **The bid file**, only when the user has the account: `examples/aps_bids.js` beside the Ad Manager route.
-3. **The core.** `examples/ads_core.js`: the gate, the slot registry, and the one place a slot is defined, shown, refreshed and destroyed.
+3. **The core.** `examples/ads_core.js`, with `examples/ads_gate.js`, `examples/ads_show.js` and `examples/ads_diag.js` beside it: the slot registry, the consent and readiness gate that replays a request that arrived early, the show path with one method per format, and the log `adsCore.diagnose()` reads.
 4. **The adapter.** One per framework: `examples/html_ads.html`, `examples/react_ads.jsx`, `examples/next_ads.jsx`, all over the core. `frameworks.md` has the rules for each.
 5. **The slots and pages**, then **ads.txt** at the site root.
 
@@ -103,6 +103,7 @@ Done when every file in the approved plan exists, every format asked for is one 
 
 ## Step 8 - Verify and summarize
 
+- **The pre-flight, then the log, before any code.** Run `python3 scripts/preflight.py --root .`: one line per case in `no-show.md`, and a FAIL is a cause of an ad not appearing that the code still has, which you fix or name. Read `adsCore.diagnose()` and `window.__adsLog`: they say what each slot did and why it did not render, and `no-show.md` maps that line to the cause.
 - Open the pages in a browser with the console and the route's own inspector, read what came back (`verification.md` has what a fill and a failed fill look like), then write `report.md`'s template. Done when every line of the template has an answer.
 - **Ceilings, always**: placement plan one line per page, audit report one line per case, walkthrough one page. No prose reports anywhere.
 
@@ -114,17 +115,15 @@ Done when every file in the approved plan exists, every format asked for is one 
 - **A format is the route's limit, not the network's.** State which formats a route serves, with the source, and never write that a network lacks a format its own documentation lists.
 - **One route per site.** Two tags on one page is two auctions, and the core throws on the second route.
 - **Audit mode never runs on a site with no ads**, never edits code on its own, and asks no level: it reads which level the site behaves like and reports it.
-- **No ad request before consent resolves** in a region that requires it, on any route.
-- **The vendor tag loads once**, from the vendor's own domain, never from a copy, a bundler alias or a second loader.
+- **No ad request before consent resolves** in a region that requires it, on any route. **The vendor tag loads once**, from the vendor's own domain, never from a copy, a bundler alias or a second loader.
 - **Slots are destroyed when their page unmounts**, one element never carries two slots, and **a slot reserves its height before the ad fills** so nothing shifts under the reader.
-- **Refresh and frequency caps are the user's numbers.** No default, no recommendation.
-- **No invented ID and no real-looking placeholder.** A missing value stops the plan.
+- **Refresh and frequency caps are the user's numbers**, with no default and no recommendation. **No invented ID and no real-looking placeholder**: a missing value stops the plan.
 - **No code before plan approval**, and no ad code before the placement proposal is approved.
-
 - **Never remove an existing dependency**, and take the page inventory from the script and the routes, not from reading every file.
 
-- **Fill is not promised**: the code is guaranteed to work, the network decides whether an ad is served. Say it in the plan and in the walkthrough.
-- **Each rule lives in one file**, the others point at it, and an unknown value is a question for the user, not an inference from the project.
+- **No request is dropped.** A define or a show that arrives before consent, or before the tag, is queued and replayed, and every slot says why it did not render. Silence is a defect, not a state.
+- **A test ad that renders means the code is sound, and the pre-flight proves the code carries the preventions**: what is left is demand, approval, ads.txt or a line item, and the walkthrough says so instead of changing code.
+- **Fill is not promised**: the code is guaranteed to work, the network decides whether an ad is served, and the plan and the walkthrough say so. **Each rule lives in one file**, the others point at it, and an unknown value is a question for the user, not an inference from the project.
 
 ## References
 
@@ -135,16 +134,17 @@ Open one when its row says so. Costs are approximate.
 | [decisions.md](references/decisions.md) | Step 5a: which route, and what each one really covers | about 1.1k |
 | [networks.md](references/networks.md) | Step 2: the routes, the formats with their sources, the shapes, and what ships where | about 1.9k |
 | [mediation.md](references/mediation.md) | Step 2 chose Ad Manager with partners inside: Open Bidding, the group, ads.txt, the warnings | about 0.9k |
-| [architecture.md](references/architecture.md) | Step 6 and Step 7: the core, the route and bid contract, and the one loader | about 1.0k |
-| [frameworks.md](references/frameworks.md) | Step 7: per-format wiring and the React, Next.js and HTML rules | about 1.3k |
-| [consent.md](references/consent.md) | Step 5e and Step 7: the CMP, the regions, and the gate before any request | about 0.8k |
-| [prerequisites.md](references/prerequisites.md) | Step 5d: every value, the exact page, and what to paste back, per route | about 1.4k |
+| [architecture.md](references/architecture.md) | Step 6 and Step 7: the core, the route and bid contract, and the one loader | about 1.3k |
+| [frameworks.md](references/frameworks.md) | Step 7: per-format wiring and the React, Next.js and HTML rules | about 1.5k |
+| [consent.md](references/consent.md) | Step 5e and Step 7: the CMP, the regions, and the gate before any request | about 0.9k |
+| [prerequisites.md](references/prerequisites.md) | Step 5d: every value, the exact page, and what to paste back, per route | about 1.5k |
 | [placement.md](references/placement.md) | Step 4b: which page carries which format, cheaply | about 0.8k |
 | [intensity.md](references/intensity.md) | Step 3: what each level changes, and what it never changes | about 0.9k |
 | [policy-gates.md](references/policy-gates.md) | Step 5g: gates that stop a plan before any ad code | about 0.7k |
-| [verification.md](references/verification.md) | Step 8: proving ads serve on each route, and what a failed fill looks like | about 1.1k |
+| [no-show.md](references/no-show.md) | Step 8 and audit mode: every cause of an ad not appearing, what you see, the prevention, and the check | about 2.9k |
+| [verification.md](references/verification.md) | Step 8: proving ads serve on each route, and what a failed fill looks like | about 1.2k |
 | [versions.md](references/versions.md) | any step that touches a dependency or an API: read it today | about 0.8k |
 | [report.md](references/report.md) | Step 8: the walkthrough template | about 0.4k |
-| [audit.md](references/audit.md) | Step 0 audit mode: the cases, the report, and the no-edit rule | about 2.1k |
+| [audit.md](references/audit.md) | Step 0 audit mode: the cases, the report, and the no-edit rule | about 2.3k |
 
-All fourteen are about 15.2k tokens. A typical run loads SKILL.md, `networks.md`, `architecture.md`, `frameworks.md` and `report.md`, about 8.0k tokens. `consent.md` and `prerequisites.md` are added when they apply, `mediation.md` only on the mediator route, `audit.md` only in audit mode, and `placement.md` plus `intensity.md` only when a placement plan is built.
+All fifteen are about 19.2k tokens. A typical run loads SKILL.md, `networks.md`, `architecture.md`, `frameworks.md`, `no-show.md` and `report.md`, about 11.6k tokens. `consent.md` and `prerequisites.md` are added when they apply, `mediation.md` only on the mediator route, `audit.md` only in audit mode, and `placement.md` plus `intensity.md` only when a placement plan is built.

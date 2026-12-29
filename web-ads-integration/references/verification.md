@@ -1,6 +1,12 @@
 # Proving ads actually serve
 
-Read this when: Step 8, or when the user says no ads appear.
+Read this when: Step 8, or when the user says no ads appear. `no-show.md` is the full list of causes; this file is the proof that a working integration is working.
+
+## The log comes before the inspector
+
+- `adsCore.diagnose()` prints one line per slot: the route, the consent state, the tag state, and the last thing that happened to that slot. `window.__adsLog` holds the same trail with timestamps.
+- **A slot with no line at all was never defined.** That is a code finding, not a demand finding, and `no-show.md` starts at A1.
+- `python3 scripts/preflight.py --root .` answers the code side before a browser is opened: one line per case, and a FAIL is a cause of an ad not appearing that the code still carries.
 
 ## Per route, what the proof is
 
@@ -38,6 +44,7 @@ Read this when: Step 8, or when the user says no ads appear.
 | the slot is not listed at all | the define never ran | the consent gate, the script, the element id |
 | "already associated with another slot" | two slots on one element | the missing destroy on unmount |
 | the request is in the network tab and the box stays empty | the response was empty or blocked | an ad blocker, then the account status |
+| the log says `requested` and the page shows nothing | the slot has no room, or the node was replaced | the slot's width, a hidden ancestor, and `no-show.md` A7 |
 | nothing in the network tab | the tag never loaded | the script element, the gate, the build mode |
 
 - An ad blocker is the most common reason an ad does not appear on a developer's own machine. Check in a clean profile before debugging the code.
