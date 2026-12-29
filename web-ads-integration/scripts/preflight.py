@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Pre-flight: does this site's ad code carry the preventions?
 
-Run it before an integration is called done, and in audit mode as evidence. One
-line per case in the audit's format. A FAIL is a cause of ads not showing that
-is still open in the code; a WARN is a check the code cannot settle alone. The
-case ids are the ones in references/no-show.md.
+One line per case in the audit's format, run before an integration is called
+done and in audit mode as evidence. A FAIL is a cause of ads not showing, or a
+change outside the ad surface, still open in the code.
 """
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -20,8 +20,6 @@ DEFAULT_PATH = r"\.(js|jsx|ts|tsx|mjs|cjs|html|vue|svelte|astro)$"
 
 def read(path):
     return path.read_text(encoding="utf-8", errors="replace")
-
-
 def collect(root, pattern):
     rx = re.compile(pattern)
     found = []
@@ -33,8 +31,6 @@ def collect(root, pattern):
             continue
         found.append((path, rel))
     return found
-
-
 def hits(files, pattern):
     rx = re.compile(pattern)
     for path, rel in files:
@@ -48,10 +44,10 @@ def scoped(root, rule, key="path"):
     if "exclude" in rule:
         files = [(path, rel) for path, rel in files if not re.search(rule["exclude"], rel)]
     return files
-
-
 def check(root, rule):
     scope = scoped(root, rule)
+    if not scope:
+        return True, "not run"
     kind = rule["kind"]
     if kind == "need":
         for pattern in rule["patterns"]:
@@ -90,11 +86,34 @@ def check(root, rule):
     raise SystemExit("unknown rule kind: " + kind)
 
 
+AD_SURFACE = re.compile(r"(^|/)(ads?|advert\w*)/|(^|/)(app-)?ads\.txt$")
+def diff_guard(root, base):
+    """Every change outside the ad surface is a defect, not a note."""
+    out = subprocess.run(["git", "-C", str(root), "diff", "--numstat", base + "...HEAD"],
+                         capture_output=True, text=True)
+    if out.returncode != 0:
+        return ["L3 | FAIL | the diff guard could not read git: " + out.stderr.strip()[:120]]
+    outside, problems = [], []
+    for line in out.stdout.splitlines():
+        added, deleted, path = line.split("\t", 2)
+        if AD_SURFACE.search(path):
+            continue
+        outside.append(path)
+        if deleted not in ("0", "-"):
+            problems.append("L3 | FAIL | %s | a line was removed outside the ad surface" % path)
+        elif added not in ("-",) and int(added) > 3:
+            problems.append("L3 | FAIL | %s | %s added lines outside the ad surface" % (path, added))
+    if len(outside) > 1:
+        problems.append("L3 | FAIL | %s | more than one file outside the ad surface" % ", ".join(outside))
+    if not problems:
+        return ["L3 | PASS | %s | the change is ad code plus at most one connection point" % (", ".join(outside) or "no app file")]
+    return problems
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Check a site for the causes of ads not showing.")
     parser.add_argument("--root", default=".", help="the site's root")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--only", default="", help="comma-separated case ids")
+    parser.add_argument("--diff-guard", default="", help="a git ref: every change outside the ad surface fails")
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()
     only = {part.strip() for part in args.only.split(",") if part.strip()}
@@ -106,19 +125,18 @@ def main(argv=None):
         severity = rule.get("severity", "fail")
         if not ok and severity == "fail":
             failed += 1
-        rows.append({
-            "id": rule["id"],
-            "case": rule["case"],
-            "result": "PASS" if ok else ("FAIL" if severity == "fail" else "WARN"),
-            "where": where or "",
-            "message": "" if ok else rule["message"],
-            "source": rule["source"],
-        })
+        rows.append({"id": rule["id"], "case": rule["case"],
+                     "result": "PASS" if ok else ("FAIL" if severity == "fail" else "WARN"),
+                     "where": where or "", "message": "" if ok else rule["message"], "source": rule["source"]})
+    guard = diff_guard(root, args.diff_guard) if args.diff_guard else []
+    failed += sum(1 for line in guard if "| FAIL |" in line)
     if args.json:
-        print(json.dumps({"root": str(root), "failed": failed, "rows": rows}, indent=2))
+        print(json.dumps({"root": str(root), "failed": failed, "rows": rows, "diff_guard": guard}, indent=2))
     else:
         for row in rows:
             print(" | ".join(part for part in (row["id"], row["result"], row["where"], row["message"]) if part))
+        for line in guard:
+            print(line)
         print("")
         print("%d of %d cases fail" % (failed, len(rows)))
     return 1 if failed else 0

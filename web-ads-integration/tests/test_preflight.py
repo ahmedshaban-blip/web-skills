@@ -3,6 +3,7 @@
 import json
 import shutil
 import subprocess
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -98,6 +99,13 @@ class BrokenSiteTest(unittest.TestCase):
         code, stdout = run(root)
         self.assertEqual(code, 1)
         self.assertEqual(results(stdout)["G1"], "FAIL")
+
+    def test_a_second_way_to_reach_the_app_is_caught(self):
+        root = site()
+        (root / "src" / "ads" / "client.js").write_text("export const ads = () => AdCore.instance;\n")
+        code, stdout = run(root)
+        self.assertEqual(code, 1)
+        self.assertEqual(results(stdout)["L1"], "FAIL")
 
     def test_a_route_that_never_mentions_readiness_is_caught(self):
         root = site()

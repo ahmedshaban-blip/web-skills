@@ -33,9 +33,15 @@ export function AdSlot({ placement, format = 'display', sizes = undefined, apsSi
     // The gate can open after hydration, so the core keeps the request and
     // replays it, and this builds again when it does. A navigation that
     // remounts the slot destroys the old one in the cleanup below.
+    // An ad that throws must not reach the app: a missing unit or a dead tag is
+    // a log line here, never an exception in the page's own flow.
     const build = () => {
-      adsCore.define(placement, format, element, { sizes, onReward });
-      adsCore.show(placement);
+      try {
+        adsCore.define(placement, format, element, { sizes, onReward });
+        adsCore.show(placement);
+      } catch (error) {
+        console.warn('ad ' + placement + ' skipped:', error.message);
+      }
     };
     build();
     const stop = adsCore.onReady(build);

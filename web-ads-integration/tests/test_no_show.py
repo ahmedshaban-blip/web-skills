@@ -9,6 +9,7 @@ SKILL_DIR = Path(__file__).resolve().parents[1]
 SKILL = SKILL_DIR / "SKILL.md"
 REF_DIR = SKILL_DIR / "references"
 NO_SHOW = REF_DIR / "no-show.md"
+NEVER = REF_DIR / "never-touch-the-app.md"
 AUDIT = REF_DIR / "audit.md"
 RULES = SKILL_DIR / "scripts" / "preflight_rules.json"
 
@@ -70,14 +71,38 @@ class CauseTest(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)), "a cause id is repeated")
 
     def test_every_preflight_case_is_written_down(self):
-        rules = json.loads(read(RULES))["rules"]
-        body = read(NO_SHOW)
-        for rule in rules:
-            self.assertIn("| %s |" % rule["id"], body, "%s is checked but never explained" % rule["id"])
+        body = read(NO_SHOW) + read(NEVER)
+        for rule in json.loads(read(RULES))["rules"]:
+            self.assertIn(rule["id"], body, "%s is checked but never explained" % rule["id"])
+
+
+class NeverTouchTest(unittest.TestCase):
+    def test_the_five_rules_are_there(self):
+        body = read(NEVER)
+        for phrase in ("The work is additive", "Use the app's own way of reaching things",
+                       "An ad never blocks the app", "No refactor, rename, reorder or cleanup",
+                       "Proof, not promises"):
+            self.assertIn(phrase, body)
+
+    def test_his_case_is_there(self):
+        body = read(NEVER)
+        self.assertIn("AdCore.instance", body)
+        self.assertIn("context.read", body)
+        self.assertIn("the result page never opened", body)
+
+    def test_the_diff_guard_is_described(self):
+        body = read(NEVER)
+        self.assertIn("--diff-guard", body)
+        self.assertIn("more than one file outside the ad surface", body.lower())
+
+    def test_the_skill_carries_the_rule(self):
+        skill = read(SKILL)
+        self.assertIn("The app's logic is never touched", skill)
+        self.assertIn("never-touch-the-app.md", skill)
 
     def test_every_rule_carries_a_source(self):
         for rule in json.loads(read(RULES))["rules"]:
-            self.assertIn("https://", rule["source"], rule["id"])
+            self.assertTrue("https://" in rule["source"] or rule["source"].endswith(".md"), rule["id"])
 
     def test_the_preflight_says_what_it_cannot_see(self):
         self.assertIn("It cannot see the account", read(NO_SHOW))

@@ -1,149 +1,21 @@
 {"rules": [
-    {
-      "id": "A1",
-      "case": "the consent gate exists and is the only way in",
-      "kind": "need",
-      "patterns": ["setConsent\\("],
-      "message": "nothing sets the consent gate: either a request can go out before consent, or the gate never opens",
-      "source": "https://support.google.com/adsense/answer/13554116",
-      "exclude": "(ads_core|ads_gate|ads_show|ads_diag)\\.js$"
-    },
-    {
-      "id": "A2",
-      "case": "the page rebuilds when the gate opens",
-      "kind": "when",
-      "patterns": ["onReady\\("],
-      "message": "a component asks once on mount and never rebuilds: when the gate opens late, the page keeps an empty box for the whole visit",
-      "source": "https://developers.google.com/publisher-tag/common_implementation_mistakes",
-      "when_pattern": "from 'react'|from \"react\"|'use client'",
-      "exclude": "(ads_core|ads_gate|ads_show|ads_diag)\\.js$"
-    },
-    {
-      "id": "A4",
-      "case": "one call per format, through the core",
-      "kind": "avoid",
-      "exclude": "(ads_core|ads_gate|ads_show|ads_diag)\\.js$",
-      "patterns": ["googletag\\.display\\(", "googletag\\.defineSlot\\(", "adsbygoogle\\s*=\\s*window\\.adsbygoogle", "adsbygoogle\\.push\\(", "ezstandalone\\.showAds\\(", "_aps\\.record\\("],
-      "message": "a page calls the vendor API directly: a format can then go through another format's call, and the reward never fires",
-      "source": "https://developers.google.com/publisher-tag/samples/display-rewarded-ad"
-    },
-    {
-      "id": "A5",
-      "case": "a spent out-of-page slot is rebuilt",
-      "kind": "when",
-      "when_pattern": "rewarded|interstitial",
-      "patterns": ["spent"],
-      "message": "an interstitial or a rewarded slot is single use: without a rebuild the second ask shows nothing",
-      "source": "https://developers.google.com/publisher-tag/reference",
-      "exclude": "(ads_core|ads_gate|ads_show|ads_diag)\\.js$"
-    },
-    {
-      "id": "A6",
-      "case": "every slot is destroyed, and only once",
-      "kind": "need",
-      "patterns": ["destroy\\("],
-      "message": "nothing destroys a slot: a navigation leaves a slot on a removed element, and the next page's slot fails with it",
-      "source": "https://developers.google.com/publisher-tag/common_implementation_mistakes",
-      "exclude": "(ads_core|ads_gate|ads_show|ads_diag)\\.js$"
-    },
-    {
-      "id": "A7",
-      "case": "the slot reserves room before the ad fills",
-      "kind": "need_any",
-      "patterns": ["min-height", "minHeight", "aspect-ratio", "aspectRatio"],
-      "message": "the slot wrapper reserves no height: an empty or blocked ad leaves a gap, and a zero-width box is the quietest no-show there is",
-      "source": "https://support.google.com/adsense/answer/10858959"
-    },
-    {
-      "id": "A7b",
-      "case": "no ad slot is hidden",
-      "kind": "avoid",
-      "patterns": ["(ad-slot|adsbygoogle|data-placement)[^\\n]*display:\\s*none", "display:\\s*none[^\\n]*(ad-slot|adsbygoogle|data-placement)"],
-      "message": "a slot is hidden with display none: it can never fill, and AdSense names hiding a unit as a technique to avoid",
-      "source": "https://support.google.com/adsense/answer/1354736"
-    },
-    {
-      "id": "A8",
-      "case": "an empty render is read from the tag, not assumed",
-      "kind": "when",
-      "when_pattern": "googletag|adManager",
-      "patterns": ["slotRenderEnded"],
-      "message": "nothing reads slotRenderEnded: displayed is treated as filled, so an empty slot looks like a working one",
-      "source": "https://developers.google.com/publisher-tag/reference"
-    },
-    {
-      "id": "B1",
-      "case": "no placeholder id is left in the code",
-      "kind": "avoid",
-      "patterns": ["YOUR_CLIENT", "YOUR_NETWORK", "FROM-PREREQUISITES", "ca-pub-0{6}", "/0{8}/"],
-      "message": "a placeholder id is still in the code: the request goes out with an id that belongs to nobody",
-      "source": "https://support.google.com/adsense/answer/9189018"
-    },
-    {
-      "id": "B5",
-      "case": "the tag comes from the vendor's own domain",
-      "kind": "avoid",
-      "patterns": ["src=[\"'](?!https://securepubads\\.g\\.doubleclick\\.net/tag/js/gpt\\.js|https://pagead2\\.googlesyndication\\.com/pagead/js/adsbygoogle\\.js)[^\"']*(gpt\\.js|adsbygoogle\\.js)"],
-      "message": "the tag is loaded from a copy or a mirror: Google's own guidance is to load it from a Google domain only",
-      "source": "https://developers.google.com/publisher-tag/common_implementation_mistakes"
-    },
-    {
-      "id": "B6",
-      "case": "no test or debug switch is left in the build",
-      "kind": "avoid",
-      "patterns": ["data-adtest", "ez_js_debugger=1", "google_console=1"],
-      "message": "a test or debug switch is in the shipped code: it changes what serves, and on AdSense it is not even documented",
-      "source": "https://support.google.com/adsense/answer/1354736"
-    },
-    {
-      "id": "C3",
-      "case": "ads.txt is published at the root",
-      "kind": "exists",
-      "patterns": ["**/ads.txt"],
-      "message": "no ads.txt at the site root: a 200 response with a blank box is the classic ads.txt symptom",
-      "source": "https://support.google.com/adsense/answer/12171612"
-    },
-    {
-      "id": "E1",
-      "case": "a consent platform is wired in",
-      "kind": "need_any",
-      "severity": "warn",
-      "patterns": ["__tcfapi", "googlefc", "fundingchoicesmessages", "Cookiebot", "OneTrust", "Didomi", "Usercentrics", "Osana", "Osano", "iubenda", "setConsent\\("],
-      "message": "no consent platform is visible in the code: where the regions require a certified CMP, no personalized ad may be served",
-      "source": "https://support.google.com/adsense/answer/13554116"
-    },
-    {
-      "id": "F2",
-      "case": "GPT's documented order: define, enable, display",
-      "kind": "order",
-      "patterns": ["defineSlot\\(", "enableServices\\("],
-      "message": "enableServices runs before the first defineSlot: GPT's documented order is define, enable, then display",
-      "source": "https://developers.google.com/publisher-tag/common_implementation_mistakes"
-    },
-    {
-      "id": "G1",
-      "case": "a CSP carries the directives the tag needs",
-      "kind": "when",
-      "when_path": "(next\\.config|vercel\\.json|_headers|netlify\\.toml|\\.htaccess|middleware)\\.?(js|ts|mjs|json|toml|txt)?$",
-      "when_pattern": "Content-Security-Policy",
-      "patterns": ["forceSafeFrame"],
-      "message": "the site sets a CSP and never enables cross-domain rendering: same-domain ad frames inherit the page's policy and do not render",
-      "source": "https://developers.google.com/publisher-tag/guides/content-security-policy"
-    },
-    {
-      "id": "G2",
-      "case": "the ad code is not inside a sandboxed frame",
-      "kind": "avoid",
-      "patterns": ["<iframe[^>]*sandbox="],
-      "message": "the ad code is inside a sandboxed frame: without scripts and same origin nothing renders, and no ad network supports it",
-      "source": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe"
-    },
-    {
-      "id": "G5",
-      "case": "one route on the page",
-      "kind": "one_of",
-      "patterns": ["\\./adsense_route", "\\./admanager_route", "\\./ezoic_route", "\\./house_route"],
-      "message": "two routes are imported: two tags and two auctions on one page, which is invalid traffic waiting to happen",
-      "source": "https://support.google.com/admanager/answer/9903080"
-    }
+  {"id": "A1", "case": "the consent gate exists and is the only way in", "kind": "need", "patterns": ["setConsent\\("], "message": "nothing sets the consent gate: either a request can go out before consent, or the gate never opens", "source": "https://support.google.com/adsense/answer/13554116", "exclude": "(ads_core|ads_gate|ads_show|ads_diag)\\.js$"},
+  {"id": "A2", "case": "the page rebuilds when the gate opens", "kind": "when", "patterns": ["onReady\\("], "message": "a component asks once on mount and never rebuilds: when the gate opens late, the page keeps an empty box for the whole visit", "source": "https://developers.google.com/publisher-tag/common_implementation_mistakes", "when_pattern": "from 'react'|from \"react\"|'use client'", "exclude": "(ads_core|ads_gate|ads_show|ads_diag)\\.js$"},
+  {"id": "A4", "case": "one call per format, through the core", "kind": "avoid", "exclude": "(ads_core|ads_gate|ads_show|ads_diag)\\.js$", "patterns": ["googletag\\.display\\(", "googletag\\.defineSlot\\(", "adsbygoogle\\s*=\\s*window\\.adsbygoogle", "adsbygoogle\\.push\\(", "ezstandalone\\.showAds\\(", "_aps\\.record\\("], "message": "a page calls the vendor API directly: a format can then go through another format's call, and the reward never fires", "source": "https://developers.google.com/publisher-tag/samples/display-rewarded-ad"},
+  {"id": "A5", "case": "a spent out-of-page slot is rebuilt", "kind": "when", "when_pattern": "rewarded|interstitial", "patterns": ["spent"], "message": "an interstitial or a rewarded slot is single use: without a rebuild the second ask shows nothing", "source": "https://developers.google.com/publisher-tag/reference", "exclude": "(ads_core|ads_gate|ads_show|ads_diag)\\.js$"},
+  {"id": "A6", "case": "every slot is destroyed, and only once", "kind": "need", "patterns": ["destroy\\("], "message": "nothing destroys a slot: a navigation leaves a slot on a removed element, and the next page's slot fails with it", "source": "https://developers.google.com/publisher-tag/common_implementation_mistakes", "exclude": "(ads_core|ads_gate|ads_show|ads_diag)\\.js$"},
+  {"id": "A7", "case": "the slot reserves room before the ad fills", "kind": "need_any", "patterns": ["min-height", "minHeight", "aspect-ratio", "aspectRatio"], "message": "the slot wrapper reserves no height: an empty or blocked ad leaves a gap, and a zero-width box is the quietest no-show there is", "source": "https://support.google.com/adsense/answer/10858959"},
+  {"id": "A7b", "case": "no ad slot is hidden", "kind": "avoid", "patterns": ["(ad-slot|adsbygoogle|data-placement)[^\\n]*display:\\s*none", "display:\\s*none[^\\n]*(ad-slot|adsbygoogle|data-placement)"], "message": "a slot is hidden with display none: it can never fill, and AdSense names hiding a unit as a technique to avoid", "source": "https://support.google.com/adsense/answer/1354736"},
+  {"id": "A8", "case": "an empty render is read from the tag, not assumed", "kind": "when", "when_pattern": "googletag|adManager", "patterns": ["slotRenderEnded"], "message": "nothing reads slotRenderEnded: displayed is treated as filled, so an empty slot looks like a working one", "source": "https://developers.google.com/publisher-tag/reference"},
+  {"id": "B1", "case": "no placeholder id is left in the code", "kind": "avoid", "patterns": ["YOUR_CLIENT", "YOUR_NETWORK", "FROM-PREREQUISITES", "ca-pub-0{6}", "/0{8}/"], "message": "a placeholder id is still in the code: the request goes out with an id that belongs to nobody", "source": "https://support.google.com/adsense/answer/9189018"},
+  {"id": "B5", "case": "the tag comes from the vendor's own domain", "kind": "avoid", "patterns": ["src=[\"'](?!https://securepubads\\.g\\.doubleclick\\.net/tag/js/gpt\\.js|https://pagead2\\.googlesyndication\\.com/pagead/js/adsbygoogle\\.js)[^\"']*(gpt\\.js|adsbygoogle\\.js)"], "message": "the tag is loaded from a copy or a mirror: Google's own guidance is to load it from a Google domain only", "source": "https://developers.google.com/publisher-tag/common_implementation_mistakes"},
+  {"id": "B6", "case": "no test or debug switch is left in the build", "kind": "avoid", "patterns": ["data-adtest", "ez_js_debugger=1", "google_console=1"], "message": "a test or debug switch is in the shipped code: it changes what serves, and on AdSense it is not even documented", "source": "https://support.google.com/adsense/answer/1354736"},
+  {"id": "C3", "case": "ads.txt is published at the root", "kind": "exists", "patterns": ["**/ads.txt"], "message": "no ads.txt at the site root: a 200 response with a blank box is the classic ads.txt symptom", "source": "https://support.google.com/adsense/answer/12171612"},
+  {"id": "E1", "case": "a consent platform is wired in", "kind": "need_any", "severity": "warn", "patterns": ["__tcfapi", "googlefc", "fundingchoicesmessages", "Cookiebot", "OneTrust", "Didomi", "Usercentrics", "Osana", "Osano", "iubenda", "setConsent\\("], "message": "no consent platform is visible in the code: where the regions require a certified CMP, no personalized ad may be served", "source": "https://support.google.com/adsense/answer/13554116"},
+  {"id": "F2", "case": "GPT's documented order: define, enable, display", "kind": "order", "patterns": ["defineSlot\\(", "enableServices\\("], "message": "enableServices runs before the first defineSlot: GPT's documented order is define, enable, then display", "source": "https://developers.google.com/publisher-tag/common_implementation_mistakes"},
+  {"id": "G1", "case": "a CSP carries the directives the tag needs", "kind": "when", "when_path": "(next\\.config|vercel\\.json|_headers|netlify\\.toml|\\.htaccess|middleware)\\.?(js|ts|mjs|json|toml|txt)?$", "when_pattern": "Content-Security-Policy", "patterns": ["forceSafeFrame"], "message": "the site sets a CSP and never enables cross-domain rendering: same-domain ad frames inherit the page's policy and do not render", "source": "https://developers.google.com/publisher-tag/guides/content-security-policy"},
+  {"id": "G2", "case": "the ad code is not inside a sandboxed frame", "kind": "avoid", "patterns": ["<iframe[^>]*sandbox="], "message": "the ad code is inside a sandboxed frame: without scripts and same origin nothing renders, and no ad network supports it", "source": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe"},
+  {"id": "G5", "case": "one route on the page", "kind": "one_of", "patterns": ["\\./adsense_route", "\\./admanager_route", "\\./ezoic_route", "\\./house_route"], "message": "two routes are imported: two tags and two auctions on one page, which is invalid traffic waiting to happen", "source": "https://support.google.com/admanager/answer/9903080"},
+  {"id": "L1", "case": "the ad code reaches the app the way the app already does", "kind": "avoid", "path": "(^|/)(ads?|advert\\w*)/", "patterns": ["createContext\\(", "new Provider\\(", "getInstance\\(", "\\.instance\\b", "registerSingleton\\(", "new AdClient\\("], "message": "the ad code brings its own way to reach the app: follow the app's own access pattern instead of adding a provider, a DI registration or a singleton", "source": "references/never-touch-the-app.md"},
+  {"id": "L2", "case": "an ad that throws cannot break the page", "kind": "need_any", "path": "(^|/)(ads?|advert\\w*)/", "patterns": ["catch\\s*\\(", "try\\s*\\{"], "message": "nothing in the ad code catches a throw: a missing unit or a dead tag would surface as an exception in the app's own flow", "source": "references/never-touch-the-app.md", "exclude": "(ads_core|ads_gate|ads_show|ads_diag)\\.js$"}
   ]}

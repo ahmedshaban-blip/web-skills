@@ -110,16 +110,15 @@ Done when every file in the approved plan exists, every format asked for is one 
 ## Hard rules
 
 - **The mode gate comes first**, then the framework, then the network, then the intensity level. No step, question or file read precedes them, and nothing starts until each is answered.
+- **The app's logic is never touched.** The work is additive: ad code plus one connection point, and no edit to flow, navigation, state, routing or business logic. Reach the app the way it already reaches its own objects, never with a new provider, DI registration or singleton, and never a refactor outside the ad surface even when it looks wrong: say it in the walkthrough instead. **An ad never blocks the app**: a slot that is not ready or fails is skipped, and the reader's action completes. `never-touch-the-app.md` has the rule, the case that produced it, and the diff guard.
 - **No version is pinned anywhere.** Not in prose, not in a snippet, not in a table. Read it today.
-- **Every named network ships code**: a route file or a bid file, with the formats it serves declared in it. A network with neither is offered as a mediation partner or not at all, never as an implementation.
-- **A format is the route's limit, not the network's.** State which formats a route serves, with the source, and never write that a network lacks a format its own documentation lists.
+- **Every named network ships code**, a route file or a bid file with the formats it serves declared in it, and **A format is the route's limit, not the network's**: state which formats a route serves, with the source, and never write that a network lacks a format its own documentation lists.
 - **One route per site.** Two tags on one page is two auctions, and the core throws on the second route.
-- **Audit mode never runs on a site with no ads**, never edits code on its own, and asks no level: it reads which level the site behaves like and reports it.
+- **Audit mode never runs on a site with no ads**, never edits code on its own, and asks no level.
 - **No ad request before consent resolves** in a region that requires it, on any route. **The vendor tag loads once**, from the vendor's own domain, never from a copy, a bundler alias or a second loader.
-- **Slots are destroyed when their page unmounts**, one element never carries two slots, and **a slot reserves its height before the ad fills** so nothing shifts under the reader.
+- **Slots are destroyed when their page unmounts**, one element never carries two slots, and a slot reserves its height before the ad fills.
 - **Refresh and frequency caps are the user's numbers**, with no default and no recommendation. **No invented ID and no real-looking placeholder**: a missing value stops the plan.
-- **No code before plan approval**, and no ad code before the placement proposal is approved.
-- **Never remove an existing dependency**, and take the page inventory from the script and the routes, not from reading every file.
+- **No code before plan approval**, no ad code before the placement proposal is approved, and **never remove an existing dependency**: take the page inventory from the script and the routes, not from reading every file.
 
 - **No request is dropped.** A define or a show that arrives before consent, or before the tag, is queued and replayed, and every slot says why it did not render. Silence is a defect, not a state.
 - **A test ad that renders means the code is sound, and the pre-flight proves the code carries the preventions**: what is left is demand, approval, ads.txt or a line item, and the walkthrough says so instead of changing code.
@@ -142,9 +141,10 @@ Open one when its row says so. Costs are approximate.
 | [intensity.md](references/intensity.md) | Step 3: what each level changes, and what it never changes | about 0.9k |
 | [policy-gates.md](references/policy-gates.md) | Step 5g: gates that stop a plan before any ad code | about 0.7k |
 | [no-show.md](references/no-show.md) | Step 8 and audit mode: every cause of an ad not appearing, what you see, the prevention, and the check | about 2.9k |
+| [never-touch-the-app.md](references/never-touch-the-app.md) | Step 6 and Step 7: the additive rule, the app's own access pattern, and the diff guard | about 0.9k |
 | [verification.md](references/verification.md) | Step 8: proving ads serve on each route, and what a failed fill looks like | about 1.2k |
 | [versions.md](references/versions.md) | any step that touches a dependency or an API: read it today | about 0.8k |
 | [report.md](references/report.md) | Step 8: the walkthrough template | about 0.4k |
 | [audit.md](references/audit.md) | Step 0 audit mode: the cases, the report, and the no-edit rule | about 2.3k |
 
-All fifteen are about 19.2k tokens. A typical run loads SKILL.md, `networks.md`, `architecture.md`, `frameworks.md`, `no-show.md` and `report.md`, about 11.6k tokens. `consent.md` and `prerequisites.md` are added when they apply, `mediation.md` only on the mediator route, `audit.md` only in audit mode, and `placement.md` plus `intensity.md` only when a placement plan is built.
+All sixteen are about 20.1k tokens. A typical run loads SKILL.md, `networks.md`, `architecture.md`, `frameworks.md`, `no-show.md`, `never-touch-the-app.md` and `report.md`, about 12.7k tokens. `consent.md` and `prerequisites.md` are added when they apply, `mediation.md` only on the mediator route, `audit.md` only in audit mode, and `placement.md` plus `intensity.md` only when a placement plan is built.
