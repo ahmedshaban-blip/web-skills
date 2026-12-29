@@ -10,6 +10,7 @@ metadata:
 ---
 
 # Web UI from a measured spec
+Before work, read [lessons.md](lessons.md). It is append-only, and the rules for adding to it are in [LESSONS.md](../LESSONS.md).
 
 A screenshot is evidence, not a specification. This skill turns a page into
 numbers first - x, y, width, height, padding, gaps, radius, font family, size,

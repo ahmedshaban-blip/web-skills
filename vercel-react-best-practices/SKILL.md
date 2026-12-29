@@ -8,6 +8,7 @@ metadata:
 ---
 
 # Vercel React Best Practices
+Before work, read [lessons.md](lessons.md). It is append-only, and the rules for adding to it are in [LESSONS.md](../LESSONS.md).
 
 Comprehensive performance optimization guide for React and Next.js applications, maintained by Vercel. Contains 70 rules across 8 categories, prioritized by impact to guide automated refactoring and code generation.
 

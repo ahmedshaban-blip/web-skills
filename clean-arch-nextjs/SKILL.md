@@ -4,6 +4,8 @@ description: Next.js Clean Architecture execution. Use when the user has approve
 user-invocable: true
 ---
 
+Before work, read [lessons.md](lessons.md). It is append-only, and the rules for adding to it are in [LESSONS.md](../LESSONS.md).
+
 Executes approved Next.js Clean Architecture refactors.
 
 ## Gate

@@ -29,7 +29,10 @@ def read(path):
 
 
 def all_markdown():
-    return sorted(ROOT.glob("*.md")) + sorted(REF.glob("*.md"))
+    # lessons.md is the append-only log, not a reference doc: the rules for
+    # references (sections, reduced motion, row names) do not apply to it.
+    root = [p for p in sorted(ROOT.glob("*.md")) if p.name != "lessons.md"]
+    return root + sorted(REF.glob("*.md"))
 
 
 def rows(path):

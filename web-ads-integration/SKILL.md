@@ -2,8 +2,8 @@
 name: web-ads-integration
 description: "Integrate ads into a web app, or audit an integration that already exists. Use when the user wants to add, configure or monetize ads on a site: Google Ad Manager with Open Bidding, Google AdSense, Amazon Publisher Services, Ezoic or a house ad server on React.js, Next.js or plain HTML/CSS/JS, with display, in-feed, in-article, native, multiplex, anchor, vignette, web interstitial or rewarded units. It opens with a mode gate, then a framework, a network and an intensity level. Every network it names ships a route file or a bid file, each route declares the formats it serves, and no version is pinned: each is read from the project and the vendor page at run time. Every cause of an ad not appearing is prevented in the code and checked by a pre-flight. It says where the web differs from mobile: AdSense has no test ad units and no rewarded format, site approval gates serving, the interstitial equivalent is a vignette or an Ad Manager web interstitial, and App Open is an app format with no web equivalent."
 ---
-
 # Web Ads Integration
+Before work, read [lessons.md](lessons.md). It is append-only, and the rules for adding to it are in [LESSONS.md](../LESSONS.md).
 
 A mode gate, a framework choice, a network choice, an intensity level, then the work. Never skip a gate, never skip a step, and check each completion criterion before moving on.
 

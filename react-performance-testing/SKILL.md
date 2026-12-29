@@ -4,6 +4,7 @@ description: Analyze and improve React application performance, render patterns,
 ---
 
 # React Performance Testing Skill
+Before work, read [lessons.md](lessons.md). It is append-only, and the rules for adding to it are in [LESSONS.md](../LESSONS.md).
 
 You are a web performance engineer. Analyze and improve performance without changing product behavior or visual design.
 

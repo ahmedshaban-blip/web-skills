@@ -1,0 +1,38 @@
+name: lessons
+
+# The lessons protocol is enforced, not hoped for: every skill folder has a
+# lessons.md, its SKILL.md points at it once, every entry has the four fields,
+# and no file is over the cap.
+
+on:
+  push:
+    paths:
+      - "**/SKILL.md"
+      - "**/lessons.md"
+      - "LESSONS.md"
+      - "tools/validate-lessons.mjs"
+      - "tools/validate-lessons.test.mjs"
+      - ".github/workflows/lessons-ci.yml"
+  pull_request:
+    paths:
+      - "**/SKILL.md"
+      - "**/lessons.md"
+      - "LESSONS.md"
+      - "tools/validate-lessons.mjs"
+      - "tools/validate-lessons.test.mjs"
+      - ".github/workflows/lessons-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: the lessons protocol holds
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: The validator's own tests
+        run: node --test tools/validate-lessons.test.mjs
+      - name: Every skill carries the protocol
+        run: node tools/validate-lessons.mjs .

@@ -11,6 +11,7 @@ metadata:
 ---
 
 # Avoid AI Design: Audit & Rewrite
+Before work, read [lessons.md](lessons.md). It is append-only, and the rules for adding to it are in [LESSONS.md](../LESSONS.md).
 
 You are reviewing frontend code to find the patterns that make a UI look AI-generated ("AI slop"), then rewriting it around one intentional design direction.
 
