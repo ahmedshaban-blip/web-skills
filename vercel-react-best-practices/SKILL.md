@@ -8,7 +8,7 @@ metadata:
 ---
 
 # Vercel React Best Practices
-Before work, read [lessons.md](lessons.md). When anything goes wrong in this skill, add an entry to it; the rules are in [LESSONS.md](../LESSONS.md).
+Before work, read [lessons.md](lessons.md), and `lessons.local.md` if it exists. Write every new lesson to `lessons.local.md`; the rules are in [LESSONS.md](../LESSONS.md).
 
 Comprehensive performance optimization guide for React and Next.js applications, maintained by Vercel. Contains 70 rules across 8 categories, prioritized by impact to guide automated refactoring and code generation.
 

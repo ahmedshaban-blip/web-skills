@@ -63,3 +63,41 @@ test('a skill found somewhere else is reported, because that is the trap', () =>
   fs.writeFileSync(path.join(agents, 'deploy', 'SKILL.md'), 'x');
   assert.deepEqual(findElsewhere('deploy', [claude, agents]), [agents]);
 });
+
+test('an update refreshes a copy and keeps the user\'s lessons.local.md', () => {
+  const src = source();
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'is-upd-')), 'skills', 'deploy');
+  installSkill({ sourceDir: src, targetPath: target, mode: 'copy' });
+  const local = path.join(target, 'lessons.local.md');
+  fs.writeFileSync(local, '# my log\n\n## 2026-12-29 - mine\n- what went wrong: x\n');
+  fs.writeFileSync(path.join(src, 'SKILL.md'), '---\nname: deploy\n---\n\nDo the new thing.\n');
+  fs.writeFileSync(path.join(target, 'stale.md'), 'old\n');
+
+  const result = installSkill({ sourceDir: src, targetPath: target, mode: 'copy', update: true });
+  assert.equal(result.updated, true);
+  assert.equal(result.preserved, true);
+  assert.equal(fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8').includes('Do the new thing'), true);
+  assert.equal(fs.existsSync(path.join(target, 'stale.md')), false, 'a stale file survived the refresh');
+  assert.match(fs.readFileSync(local, 'utf8'), /my log/);
+  assert.equal(verifySkill(target).ok, true);
+});
+
+test('without --update an existing copy is still left alone', () => {
+  const src = source();
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'is-noup-')), 'skills', 'deploy');
+  installSkill({ sourceDir: src, targetPath: target, mode: 'copy' });
+  fs.writeFileSync(path.join(target, 'lessons.local.md'), 'mine\n');
+  const result = installSkill({ sourceDir: src, targetPath: target, mode: 'copy' });
+  assert.equal(result.installed, false);
+  assert.match(result.reason, /left alone/);
+  assert.equal(fs.readFileSync(path.join(target, 'lessons.local.md'), 'utf8'), 'mine\n');
+});
+
+test('an update on a link is a no-op, because the link already sees the source', () => {
+  const src = source();
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'is-updlink-')), 'skills', 'deploy');
+  installSkill({ sourceDir: src, targetPath: target, mode: 'link' });
+  const result = installSkill({ sourceDir: src, targetPath: target, mode: 'link', update: true });
+  assert.equal(result.installed, false);
+  assert.equal(fs.lstatSync(target).isSymbolicLink(), true);
+});

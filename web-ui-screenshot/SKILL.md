@@ -10,7 +10,7 @@ metadata:
 ---
 
 # Web UI from a measured spec
-Before work, read [lessons.md](lessons.md). When anything goes wrong in this skill, add an entry to it; the rules are in [LESSONS.md](../LESSONS.md).
+Before work, read [lessons.md](lessons.md), and `lessons.local.md` if it exists. Write every new lesson to `lessons.local.md`; the rules are in [LESSONS.md](../LESSONS.md).
 
 A screenshot is evidence, not a specification. This skill turns a page into
 numbers first - x, y, width, height, padding, gaps, radius, font family, size,
