@@ -18,7 +18,7 @@ DASHES = ["\u2014", "\u2013"]
 MAX_LINES = 150
 SIZE = re.compile(r"\d+\s*(mb|mib|kb|kib|gb|gib|px|percent)\b|\d+\s*%", re.I)
 COST = re.compile(r"\[([\w.-]+\.md)\]\(references/[\w.-]+\.md\)[^|]*\|[^|]*\|\s*about ([\d.]+)k")
-TOTAL = re.compile(r"All twelve are about ([\d.]+)k tokens")
+TOTAL = re.compile(r"All \w+ are about ([\d.]+)k tokens")
 TYPICAL = re.compile(r"typical run loads.{0,200}?about ([\d.]+)k tokens")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
@@ -85,7 +85,8 @@ class RoutingTest(unittest.TestCase):
 
     def test_stated_typical_run_matches_what_it_loads(self):
         stated = float(TYPICAL.search(read(SKILL)).group(1)) * 1000
-        actual = (tokens(SKILL) + tokens(REF_DIR / "architecture.md")
+        actual = (tokens(SKILL) + tokens(REF_DIR / "networks.md")
+                  + tokens(REF_DIR / "architecture.md")
                   + tokens(REF_DIR / "frameworks.md") + tokens(REF_DIR / "report.md"))
         self.assertLessEqual(abs(stated - actual) / actual, 0.20, "%d vs %d" % (stated, actual))
 
@@ -93,7 +94,7 @@ class RoutingTest(unittest.TestCase):
 class HouseRulesTest(unittest.TestCase):
     def test_no_file_over_the_limit(self):
         for page in SKILL_DIR.rglob("*"):
-            if page.is_file() and page.suffix in {".md", ".py", ".yaml", ".yml", ".js", ".jsx", ".html"}:
+            if page.is_file() and page.suffix in {".md", ".py", ".yaml", ".yml", ".js", ".jsx", ".mjs", ".html"}:
                 lines = read(page).splitlines()
                 self.assertLessEqual(len(lines), MAX_LINES, "%s is %d lines" % (page.name, len(lines)))
 

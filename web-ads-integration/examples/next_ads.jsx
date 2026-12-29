@@ -1,32 +1,29 @@
-// The one Next.js example. Copy to src/ads/AdSlot.jsx, and put <AdTag /> in
-// the root layout so the tag mounts once for the whole app.
+// The one Next.js example. Copy to src/ads/AdTag.jsx and src/ads/AdSlot.jsx,
+// and put <AdTag /> in the root layout so the tag mounts once for the app.
 //
 // App router: this file is a client component, the page around it can stay a
 // server component. Pages router: the same two components, imported from
 // pages/_app.jsx instead of the layout.
 'use client';
 
-import Script from 'next/script';
 import { useEffect, useRef } from 'react';
-import { adsCore, markTagReady } from './ads_core';
+import { adsCore } from './ads_core.js';
 
 // The tag itself. Mount it once, in the layout, not inside a page.
+//
+// The route provider owns its scripts: AdSense needs one with the client in the
+// URL, APS needs two, Ezoic needs four in a fixed order. So the tag comes from
+// adsCore.loadTag(), which is the only place a script element is created, and
+// not from a URL typed here. A site that already loads its tag itself keeps
+// next/script and calls adsCore.markTagReady() on load instead.
 export function AdTag() {
-  return (
-    <Script
-      id="ad-tag"
-      // afterInteractive is the default and is right here: the tag does not
-      // have to exist before hydration. Use beforeInteractive only if a slot
-      // must be defined in the head.
-      strategy="afterInteractive"
-      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"
-      // The core is told the tag exists, so its own loader never adds a second one.
-      onLoad={markTagReady}
-    />
-  );
+  useEffect(() => {
+    adsCore.loadTag();
+  }, []);
+  return null;
 }
 
-export function AdSlot({ placement, format = 'display', sizes, onReward }) {
+export function AdSlot({ placement, format = 'display', sizes = undefined, apsSizes = undefined, onReward = undefined }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -41,9 +38,11 @@ export function AdSlot({ placement, format = 'display', sizes, onReward }) {
 
   return (
     <div
+      id={'ad-slot-' + placement}
       ref={ref}
       className="ad-slot"
       data-placement={placement}
+      data-aps-sizes={apsSizes}
       // Rendered on the server as an empty box with its height already
       // reserved: no hydration mismatch, and no shift when the ad fills.
       style={{ minHeight: 'var(--ad-slot-height)', overflow: 'hidden' }}

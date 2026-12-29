@@ -15,13 +15,14 @@ def read(path):
 class ScopeTest(unittest.TestCase):
     def test_it_covers_both_routes(self):
         body = read(PRE)
-        for heading in ("## AdSense", "## Ad Manager"):
+        for heading in ("## AdSense", "## Ad Manager", "## Ad Manager with bidding partners",
+                        "## Amazon Publisher Services", "## Ezoic", "## A house ad server"):
             self.assertTrue(heading in body, "missing section: %s" % heading)
 
     def test_every_adsense_item_is_there(self):
         body = read(PRE)
-        for phrase in ("Add the site", "verify ownership", "review status", "publisher ID",
-                       "data-ad-slot", "The AdSense code", "ads.txt", "consent platform",
+        for phrase in ("Add the site", "Verify ownership", "review status", "publisher ID",
+                       "data-ad-slot", "ad code", "ads.txt", "consent platform",
                        "policy centre"):
             self.assertTrue(phrase in body, "missing item: %s" % phrase)
 

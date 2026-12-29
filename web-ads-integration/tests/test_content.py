@@ -40,7 +40,7 @@ class FrameworkTest(unittest.TestCase):
     def test_the_framework_choice_comes_before_discover(self):
         skill = read(SKILL)
         self.assertTrue("## Step 1 - Framework, before the rest" in skill)
-        self.assertLess(skill.index("## Step 1 - Framework"), skill.index("## Step 3 - Discover"))
+        self.assertLess(skill.index("## Step 1 - Framework"), skill.index("## Step 4 - Discover"))
 
     def test_the_three_frameworks_are_offered(self):
         skill = read(SKILL)
@@ -50,7 +50,7 @@ class FrameworkTest(unittest.TestCase):
     def test_nothing_starts_before_the_answer(self):
         skill = read(SKILL)
         self.assertTrue("Nothing starts until the user answers" in skill)
-        self.assertTrue("then the framework, then the intensity level" in skill)
+        self.assertTrue("then the framework, then the network, then the intensity level" in skill)
 
     def test_an_uncovered_framework_is_not_promised(self):
         skill = read(SKILL)
@@ -58,11 +58,11 @@ class FrameworkTest(unittest.TestCase):
 
 
 class StageTest(unittest.TestCase):
-    def test_seven_steps_in_order(self):
+    def test_eight_steps_in_order(self):
         skill = read(SKILL)
-        heads = ["## Step 1 - Framework", "## Step 2 - Ad intensity", "## Step 3 - Discover",
-                 "## Step 4 - Interview", "## Step 5 - Plan", "## Step 6 - Execute",
-                 "## Step 7 - Verify and summarize"]
+        heads = ["## Step 1 - Framework", "## Step 2 - Network", "## Step 3 - Ad intensity",
+                 "## Step 4 - Discover", "## Step 5 - Interview", "## Step 6 - Plan",
+                 "## Step 7 - Execute", "## Step 8 - Verify and summarize"]
         positions = [skill.index(h) for h in heads]
         self.assertEqual(positions, sorted(positions))
 

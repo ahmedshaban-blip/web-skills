@@ -17,10 +17,12 @@ class OrderTest(unittest.TestCase):
     def test_the_level_comes_after_the_framework_and_before_discovery(self):
         skill = read(SKILL)
         framework = skill.index("## Step 1 - Framework")
-        level = skill.index("## Step 2 - Ad intensity")
-        discover = skill.index("## Step 3 - Discover")
-        placement = skill.index("### 3b. Placement discovery")
-        self.assertLess(framework, level)
+        network = skill.index("## Step 2 - Network")
+        level = skill.index("## Step 3 - Ad intensity")
+        discover = skill.index("## Step 4 - Discover")
+        placement = skill.index("4b. Placement discovery")
+        self.assertLess(framework, network)
+        self.assertLess(network, level)
         self.assertLess(level, discover)
         self.assertLess(level, placement)
 
@@ -33,8 +35,8 @@ class OrderTest(unittest.TestCase):
 class LevelTest(unittest.TestCase):
     def test_three_levels_with_their_tradeoffs(self):
         skill = read(SKILL)
-        for line in ("**Intensive**: the highest revenue", "**Normal**: revenue and reader experience balanced",
-                     "**Light**: less revenue, a comfortable read"):
+        for line in ("**Intensive** (the highest revenue", "**Normal** (revenue and reader experience balanced)",
+                     "**Light** (less revenue, a comfortable read"):
             self.assertTrue(line in skill, "missing level: %s" % line)
 
     def test_each_level_is_priced_in_the_reference(self):

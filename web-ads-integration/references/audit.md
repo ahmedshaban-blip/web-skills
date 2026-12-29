@@ -88,6 +88,16 @@ Each case is reported on its own line. Case ids are stable, so a report can be c
 | X3 | all | No console error | no thrown error from the tag on any audited page |
 | X4 | all | The proof is real | the vendor's own inspector was opened, not just the page loaded |
 
+### 9. Networks and mediation
+
+| Id | Applies to | Case | How to check |
+|---|---|---|---|
+| N1 | all | One route on the page | one ad tag family in the page source, not two |
+| N2 | all | The format is one the route has | the call matches a format the route declares, and no format is faked with another |
+| N3 | admanager | Partners are inside Ad Manager | no partner script in the page, and the partners appear in the network and in ads.txt |
+| N4 | all | No second auction | no wrapper, no second network's tag, and no Ezoic next to GPT or AdSense |
+| N5 | all | A beta or invitation-only product is named as such | the report says so where it applies |
+
 ## Version updates
 
 Case V3 is not a number comparison. Read the framework's current version from the project, and each vendor API from the vendor's own page, at audit time. Then classify:

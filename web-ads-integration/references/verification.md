@@ -1,6 +1,19 @@
 # Proving ads actually serve
 
-Read this when: Step 7, or when the user says no ads appear.
+Read this when: Step 8, or when the user says no ads appear.
+
+## Per route, what the proof is
+
+| Route | The proof | Where |
+|---|---|---|
+| Ad Manager | the Publisher Console lists the slot, the request and the line items that competed | the steps below |
+| AdSense | a live page on an approved site, with the unit's code on it and an ad in the box | the AdSense section below |
+| Ezoic | their dashboard shows the site integrated and the placement serving; the page shows their ad markup | their own reporting |
+| Amazon Publisher Services | the bid appears as targeting on the GPT slot in the Publisher Console, and APS reporting shows the request | the console plus their reporting |
+| House | the endpoint answers, and the creative is in the page as a link with the site's disclosure | the network tab and the element itself |
+
+- A route that fills its own slot (Ezoic, house) is proved in its own dashboard or endpoint, not in the GPT console: a slot it never defined does not exist there.
+- A bid source is proved by the targeting, not by an ad: a bid that loses the auction is still a working integration.
 
 ## On Ad Manager, with the Publisher Console
 

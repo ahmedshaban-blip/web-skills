@@ -80,7 +80,7 @@ class ProposalTest(unittest.TestCase):
         skill = read(SKILL)
         self.assertTrue("placement.md" in skill)
         self.assertTrue("no ad code before the placement proposal is approved" in skill.lower())
-        self.assertTrue("### 3b. Placement discovery" in skill)
+        self.assertTrue("4b. Placement discovery, before any code" in skill)
 
 
 if __name__ == "__main__":
