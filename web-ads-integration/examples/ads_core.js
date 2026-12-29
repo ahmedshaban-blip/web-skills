@@ -9,7 +9,7 @@
 export const ROUTE = 'adsense'; // 'adsense' | 'adManager'
 
 export const CONFIG = {
-  client: '',      // AdSense client from prerequisites: 'ca-pub-' plus his digits.
+  client: '',      // AdSense client from prerequisites: 'ca-pub-' plus the user's digits.
   networkCode: '', // Ad Manager network code from prerequisites, no leading slash.
   units: {},       // '<format>:<placement>' -> ad unit id (AdSense) or path (Ad Manager)
 };
@@ -22,7 +22,7 @@ const state = { tagLoaded: false, consent: false, slots: new Map() };
 function unitFor(format, placement) {
   const key = format + ':' + placement;
   const unit = CONFIG.units[key];
-  if (!unit) throw new Error('no ad unit for ' + key + ': ask him, do not invent one');
+  if (!unit) throw new Error('no ad unit for ' + key + ': ask the user, do not invent one');
   return unit;
 }
 
@@ -133,7 +133,7 @@ export function destroyAll() {
   [...state.slots.keys()].forEach(destroy);
 }
 
-// Only inside his cap, and never faster than Google's own floor.
+// Only inside the user's cap, and never faster than Google's own floor.
 export function refresh(placement) {
   const slot = state.slots.get(placement);
   if (!slot || !slot.gptSlot || !canRequestAds()) return false;
