@@ -74,7 +74,7 @@ class ProposalTest(unittest.TestCase):
     def test_it_waits_for_approval(self):
         body = read(PLACE)
         self.assertTrue("**Wait for approval.**" in body)
-        self.assertTrue("No ad code is written before he approves" in body)
+        self.assertTrue("No ad code is written before the user approves" in body)
 
     def test_the_skill_requires_it(self):
         skill = read(SKILL)
