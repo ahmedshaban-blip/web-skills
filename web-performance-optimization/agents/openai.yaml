@@ -1,0 +1,4 @@
+interface:
+  display_name: "Web Performance Optimization"
+  short_description: "Audit performance and prove every cause, or optimize after approval"
+  default_prompt: "Use $web-performance-optimization: ask audit or optimize first, then one page or the whole site, then run the detection script once and audit the cases that apply, reporting each finding as what the user will notice plus its cause, location and evidence. Read the current metric set and every threshold from the official source before grading anything, pin no version, and edit no code in audit mode."

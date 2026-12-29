@@ -20,6 +20,7 @@ Carried over from the source repo and pointed at the same paths, which are still
 
 - `.github/workflows/webuispec-ci.yml` - runs the `web-ui-screenshot` measuring pipeline and its diff proof on Python 3.9-3.12
 - `.github/workflows/webpilot-ci.yml` - runs the `web-pilot` suite on Python 3.9-3.12, plus one end-to-end job that records a flow, generates a Playwright test and replays it against the fake bridge
+- `.github/workflows/web-performance-optimization-ci.yml` - runs the `web-performance-optimization` suite on Python 3.9-3.12, plus a proof job that maps a sample Next.js project with the detection script
 
 ## Where these skills came from
 
@@ -44,7 +45,7 @@ That staging folder also holds older drafts of skills that already exist at the 
 - [`web-hillclimb`](#web-hillclimb) - Improve one web page or UI flow in reversible rounds using Playwright Chromium screenshots, independent screenshot revie...
 - [`web-pilot`](#web-pilot) - Drive a running web app from the shell with the fewest tokens: the page as numbered lines, one command per action, and only what changed...
 - [`web-motion-design`](#web-motion-design) - Design and build distinctive web screens with deliberate motion in three modes (calm, medium, bold), picking the right tool per motion and refusing jank, layout shift and motion that ignores prefers-reduced-motion...
-- [`web-performance-optimization`](#web-performance-optimization) - Optimize website and web application performance including loading speed, Core Web Vitals, bundle size, caching strategi...
+- [`web-performance-optimization`](#web-performance-optimization) - Audit or optimize the performance of a web app, and prove every cause: a mode gate (audit or optimize), a scope (one page or the whole site), one detection pass, then a case catalogue by domain, each case tagged page-level or site-level...
 - [`web-security-testing`](#web-security-testing) - Perform defensive security testing and static analysis for web applications, including environment variables, database s...
 - [`web-ui-screenshot`](#web-ui-screenshot) - Rebuild a web screen in React, Next.js or plain HTML/CSS/JS from a reference screenshot or a live page, by measuring it ...
 
@@ -164,12 +165,12 @@ Design and build distinctive web screens with deliberate motion, in three intens
 
 ### `web-performance-optimization`
 
-Optimize website and web application performance including loading speed, Core Web Vitals, bundle size, caching strategies, and runtime performance
+Audit or optimize the performance of a web app, and prove every cause: a mode gate (audit, or optimize after an audit), a scope (one page, or the whole site), one detection pass that returns compact JSON, then a case catalogue by domain with page-level and site-level tags. Every finding carries the symptom, what the user will notice, the cause, the location and the evidence, and audit mode never edits code.
 
-- **Invoke:** picked up from its description when the task matches; it has no command line of its own.
-- **Produces:** **LCP:** 1.8s ✅ (improved by 57%) **FID:** 45ms ✅ (improved by 75%) **CLS:** 0.05 ✅ (improved by 80%) **Lighthouse Score:** 94/100 ✅ **Total Bundle:** 380KB ✅ (reduced by 55%) **Main Bundle:** 180KB ✅ **Vendor Bundle:** 80KB ✅ **Load Time (3G):** 3.1s ✅ (improved by 62%)
-- **Requires:** the skill's own docs do not list separate requirements.
-- **Standalone:** yes, nothing else in this repo has to be installed for it to work.
+- **Invoke:** `python3 scripts/perf_map.py --root . --out .perf/map.json` for the detection pass; otherwise picked up from its description when the task matches.
+- **Requires:** Python 3.9+ for the detection script, which has no dependencies.
+- **Limits:** it states no metric threshold and pins no version: the current Core Web Vitals set and every boundary are read from the official source in the run. It reports before it fixes, and a case that does not apply is reported as not run rather than as a failure.
+- **Standalone:** yes, nothing else in this repo has to be installed for it to work. The ad-related layout case points at `web-ads-integration` for placement and policy.
 
 ### `web-security-testing`
 
