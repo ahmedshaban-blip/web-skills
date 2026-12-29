@@ -49,7 +49,7 @@ class FrameworkTest(unittest.TestCase):
 
     def test_nothing_starts_before_the_answer(self):
         skill = read(SKILL)
-        self.assertTrue("Nothing starts until he answers" in skill)
+        self.assertTrue("Nothing starts until the user answers" in skill)
         self.assertTrue("then the framework, then the intensity level" in skill)
 
     def test_an_uncovered_framework_is_not_promised(self):
