@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="@@THEME@@">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@@TITLE@@</title>
+<link rel="icon" href="data:,">
+<style>
+@@CSS@@
+</style>
+</head>
+<body>
+
+<header class="page">
+  <div class="kicker">Motion preview</div>
+  <h1>@@TITLE@@</h1>
+  <p class="sub">@@SUMMARY@@</p>
+</header>
+
+<div class="bar" role="region" aria-label="Preview controls">
+  <div class="bar-inner">
+    <div class="ctl">
+      <span class="ctl-label" id="mode-all-label">Mode &middot; all</span>
+      <div class="seg" role="group" aria-labelledby="mode-all-label">
+        <button type="button" data-all-mode="calm" aria-pressed="false">Calm</button>
+        <button type="button" data-all-mode="medium" aria-pressed="true">Medium</button>
+        <button type="button" data-all-mode="bold" aria-pressed="false">Bold</button>
+      </div>
+    </div>
+    <div class="ctl">
+      <span class="ctl-label" id="speed-label">Speed</span>
+      <div class="seg" role="group" aria-labelledby="speed-label">
+        <button type="button" data-speed="1" aria-pressed="true">1x</button>
+        <button type="button" data-speed="0.5" aria-pressed="false">0.5x</button>
+        <button type="button" data-speed="0.25" aria-pressed="false">0.25x</button>
+      </div>
+    </div>
+    <div class="ctl">
+      <span class="ctl-label" id="theme-label">Theme</span>
+      <div class="seg" role="group" aria-labelledby="theme-label">
+        <button type="button" data-theme-opt="dark" aria-pressed="true">Dark</button>
+        <button type="button" data-theme-opt="light" aria-pressed="false">Light</button>
+      </div>
+    </div>
+    <label class="switch" title="Preview-only toggle: shows what a reduced-motion visitor gets">
+      <input type="checkbox" id="reduce">
+      <span class="track" aria-hidden="true"></span>
+      <span>Reduced motion <em>PREVIEW ONLY</em></span>
+    </label>
+    <div class="bar-right">
+      <span class="chosen-count" id="chosen-count"><b>0</b> / @@COUNT@@ chosen</span>
+      <button type="button" id="replay-all">Replay all</button>
+      <a class="btn" href="#summary">Summary</a>
+    </div>
+  </div>
+</div>
+
+<main>
+@@GROUPS@@
+</main>
+
+<section class="summary" id="summary">
+  <div class="summary-inner">
+    <div class="summary-head">
+      <h2>The chosen proposals</h2>
+      <span class="chosen-count" id="summary-count"><b>0</b> / @@COUNT@@ chosen</span>
+      <button type="button" id="copy">Copy</button>
+      <button type="button" id="select">Select the text</button>
+    </div>
+    <pre id="summary-text">@@INITIAL@@</pre>
+    <p class="hintline" id="copy-note">Plain text you can paste back. Copy falls back to selecting
+      the text when the browser blocks the clipboard.</p>
+  </div>
+</section>
+
+<footer class="page">
+  Every number on a card is read from the skill's own files: the mode's enter, exit, travel,
+  stagger and cap from <code>SKILL.md</code>, the row's own values from
+  <code>references/motion.md</code>, and the curves from its easing table. Each frame is drawn with
+  this project's colours, type and radii. The page asks for nothing: no font, no image, no script
+  from anywhere, so it opens offline. It never reads your system's reduced-motion setting; that
+  switch is a preview-only toggle, and the skill's own gate is in the CSS each card prints.
+</footer>
+
+<script type="application/json" id="spec">@@SPEC@@</script>
+<script>
+@@JS@@
+</script>
+</body>
+</html>

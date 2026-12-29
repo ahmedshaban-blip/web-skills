@@ -12,28 +12,29 @@ Durations below are for the **mode** the page was designed in. Take them from th
 
 | Interaction | Web pattern | Calm | Medium | Bold |
 |---|---|---|---|---|
-| **Route / page change** | View Transitions (`startViewTransition` or `@view-transition`), fallback: a fade on the new content | 250 ms fade + 8px rise, ease-out; exit 200 ms ease-in | 600 ms fade + 16px rise; exit 400 ms ease-in | 950 ms fade + 26px + scale 0.85→1, ease-out quint; exit 500 ms; outgoing page parallax 0.25 |
+| **Route / page change** | View Transitions (`startViewTransition` or `@view-transition`), fallback: a fade on the new content | 700 ms fade + 20px rise, ease-out; exit 375 ms ease-in | 950 ms fade + 26px rise; exit 500 ms ease-in | 1100 ms fade + 36px + scale 0.85→1, ease-out quint; exit 620 ms; outgoing page parallax 0.25 |
 | **Tab / segmented content** | Keyed wrapper + `@keyframes` fade, or a View Transition on the panel | 140 ms fade, no travel | 220 ms fade + 8px slide in the direction of travel | 320 ms fade + 16px slide + 35 ms stagger of rows |
 | **List item enter** | `@keyframes` on mount, `animation-delay: calc(var(--i) * var(--stagger))` | 220 ms fade + 8px rise, no stagger | 450 ms fade + 16px rise, 35 ms stagger, max 5 | 700 ms fade + 26px rise + scale 0.92, 55 ms stagger, max 6 |
 | **List item remove** | WAAPI `animate()` or a CSS class with `transition`; FLIP for the reflow | 200 ms fade | 350 ms fade + 12px slide + height collapse | 480 ms fade + 24px slide + height collapse |
-| **Modal / dialog** | native `<dialog>` with `@starting-style` + `transition-behavior: allow-discrete`, `::backdrop` fade | 250 ms in / 200 ms out, fade + scale 0.96 + 8px rise | 600 ms in / 400 ms out, fade + scale 0.92 + 16px rise; backdrop 320 ms | 950 ms in / 500 ms out, fade + scale 0.85 + 26px rise, ease-out back; content stagger 55 ms |
-| **Drawer / sheet** | Transform on the panel + backdrop opacity, `transition-behavior: allow-discrete` for the exit | 260 ms in / 200 ms out, 8px slide | 600 ms in / 400 ms out, slide 24px from its edge; backdrop 320 ms | 950 ms spring-like in, exit 500 ms; backdrop 400 ms |
+| **Modal / dialog** | native `<dialog>` with `@starting-style` + `transition-behavior: allow-discrete`, `::backdrop` fade | 700 ms in / 375 ms out, fade + scale 0.96 + 20px rise | 950 ms in / 500 ms out, fade + scale 0.92 + 26px rise; backdrop 320 ms | 1100 ms in / 620 ms out, fade + scale 0.85 + 36px rise, ease-out back; content stagger 65 ms |
+| **Drawer / sheet** | Transform on the panel + backdrop opacity, `transition-behavior: allow-discrete` for the exit | 700 ms in / 375 ms out, 20px slide | 950 ms in / 500 ms out, slide 26px from its edge; backdrop 320 ms | 1100 ms spring-like in, exit 620 ms; backdrop 400 ms |
 | **Popover / menu / tooltip** | Popover API or a portal, `transform-origin` at the trigger edge | 140 ms fade | 200 ms fade + scale 0.96→1 from the anchor | 260 ms fade + scale 0.94→1 + 4px shift, ease-out back on small elements only |
 | **Expand / collapse** | `grid-template-rows: 0fr → 1fr`, or FLIP; `interpolate-size` only behind a feature check | 140 ms ease-in-out, content fades in the last 40% | 200 ms ease-in-out, content fade 80 ms after start | 260 ms ease-out quint, content fade + 4px rise after 60 ms |
 | **Accordion / disclosure** | Same as expand, plus a chevron `rotate` | 140 ms | 200 ms | 260 ms |
-| **Hover / press** | `transition` on transform and colour; `@media (hover: hover)` for hover only | 80 ms colour only | 120 ms scale 0.99 + colour | 160 ms scale 0.98 + colour |
+| **Hover / press** | `transition` on transform and colour; `@media (hover: hover)` for hover only | 120 ms colour only, 2px lift | 160 ms scale 0.98 + colour, 3px lift, 3px nudge | 260 ms scale 0.95 + colour, 5px lift, 6px nudge |
 | **Toggle, chip, tab, selected row** | `transition` on colour, transform and `box-shadow` | 120 ms colour only | 180 ms colour + thumb slide | 240 ms thumb slide with 1.03 overshoot on the thumb only |
 | **Loading (indeterminate)** | `@keyframes` loop, or a static bar under reduced motion | Static bar, or a 1200 ms pulse between two neutral tints | 1400 ms shimmer sweep, or a spinner | 1100 ms shimmer + 40 ms staggered skeleton rows |
 | **Skeleton → content** | Cross-fade the two layers, one `opacity` transition | 150 ms fade | 220 ms cross-fade | 300 ms fade + 8px rise, 40 ms stagger |
-| **Success** | `@keyframes` on the check, `aria-live` announces the state | Colour change + 150 ms check fade | 220 ms check scale 0.9→1 with 1.05 overshoot, hold 2 s | 320 ms pop 1.0→1.08→1.0, one-shot confetti ≤ 800 ms |
+| **Success** | `@keyframes` on the check, `aria-live` announces the state | Colour change + 165 ms pop 1.0→1.03→1.0 | 220 ms pop 1.0→1.05→1.0, hold 2 s | 350 ms pop 1.0→1.1→1.0, one-shot confetti ≤ 800 ms |
 | **Error** | `@keyframes` shake on `translate` | 150 ms colour flash only | 180 ms, 3 × 4px shake, ease-in-out | 260 ms, 3 × 8px shake, banner slides 12px |
 | **Number or value change** | Keyed span cross-fade, or a rAF tween | 120 ms cross-fade | 180 ms fade + 12px slide | 240 ms fade + 12px slide, direction follows the sign |
-| **Shared element** | `view-transition-name` on both ends | Do not use | 380 ms, fade through | 520 ms, with parallax inside the transition |
-| **Scroll reveal** | IntersectionObserver adds a class; CSS does the transition | Off: no reveal, content is just there | 220 ms fade + 12px rise, once, max 5 per view | 320 ms fade + 20px rise, 35 ms stagger |
+| **Shared element** | `view-transition-name` on both ends | 390 ms, fade through | 520 ms, fade through | 650 ms, with parallax inside the transition |
+| **3D flip / turn** | `rotateY` on the wrapper with `transform-style: preserve-3d`, `backface-visibility: hidden` on both faces and `perspective` on the parent | 700 ms, 4 degree turn | 950 ms, 6 degree turn | 1100 ms, 11 degree turn |
+| **Scroll reveal** | IntersectionObserver adds a class; CSS does the transition | 240 ms fade + 20px rise, once, max 4 per view | 320 ms fade + 26px rise, once, max 5 per view | 550 ms fade + 36px rise, 65 ms stagger |
 | **Scroll-linked (header)** | `animation-timeline: scroll()` behind a feature check, or an IntersectionObserver sentinel | Header sticks, no parallax | 200 ms lag, title fades out over 60px of scroll | Parallax factor 0.3, title fades + 4px rise |
-| **Drag release / snap** | Pointer events + WAAPI spring approximation, or the project's library | Snap 180 ms ease-out; dismiss threshold 0.35 | Snap 220 ms ease-out; threshold 0.35 or velocity 0.5 px/ms | Snap 300 ms spring; threshold 0.30 or velocity 0.5 px/ms |
+| **Drag release / snap** | Pointer events + WAAPI spring approximation, or the project's library | Snap 200 ms ease-out; dismiss threshold 0.35 | Snap 260 ms ease-out; threshold 0.35 or velocity 0.5 px/ms | Snap 390 ms spring; threshold 0.30 or velocity 0.5 px/ms |
 
-Caps that hold in every mode: one enter sequence finishes within 450 ms (calm) / 950 ms (medium) / 1400 ms (bold). Nothing loops forever except an indeterminate loader, and it stops the moment content arrives.
+Caps that hold in every mode: one enter sequence finishes within 700 ms (calm) / 1000 ms (medium) / 1200 ms (bold). Nothing loops forever except an indeterminate loader, and it stops the moment content arrives.
 
 ## 2. Where each interaction lives
 
@@ -126,33 +127,51 @@ One place, three mode sets, so a page never hardcodes a duration. These are CSS 
 
 ```css
 :root {
-  --motion-enter: 600ms;
-  --motion-exit: 400ms;
+  --motion-enter: 950ms;
+  --motion-exit: 500ms;
   --motion-move: 320ms;
-  --motion-distance: 16px;
+  --motion-distance: 26px;
   --motion-scale-from: 0.92;
-  --motion-stagger: 35ms;
+  --motion-stagger: 55ms;
   --motion-max-staggered: 5;
-  --motion-hero: 380ms;
+  --motion-hero: 520ms;
   --motion-parallax: 0.15;
+  --motion-reveal: 320ms;
+  --motion-turn: 6deg;
+  --motion-hover: 160ms;
+  --motion-press: 160ms;
+  --motion-press-scale: 0.98;
+  --motion-nudge: 3px;
+  --motion-lift: 3px;
+  --motion-release: 260ms;
+  --motion-pop: 220ms;
+  --motion-pop-scale: 1.05;
   --ease-in: var(--ease-out-cubic);
   --ease-out: var(--ease-in-cubic);
   --ease-move: var(--ease-in-out-cubic);
 }
 
 :root[data-motion="calm"] {
-  --motion-enter: 250ms; --motion-exit: 200ms; --motion-move: 220ms;
-  --motion-distance: 8px;  --motion-scale-from: 0.96;
-  --motion-stagger: 0ms;   --motion-max-staggered: 1;
-  --motion-hero: 0ms;      --motion-parallax: 0;
+  --motion-enter: 700ms; --motion-exit: 375ms; --motion-move: 240ms;
+  --motion-distance: 20px; --motion-scale-from: 0.96;
+  --motion-stagger: 40ms;  --motion-max-staggered: 5;
+  --motion-hero: 390ms;    --motion-parallax: 0;
+  --motion-reveal: 240ms;  --motion-turn: 4deg;
+  --motion-hover: 120ms;   --motion-press: 120ms;  --motion-press-scale: 0.99;
+  --motion-nudge: 2px;     --motion-lift: 2px;     --motion-release: 200ms;
+  --motion-pop: 165ms;     --motion-pop-scale: 1.03;
   --ease-in: var(--ease-out-cubic); --ease-out: var(--ease-in-cubic);
 }
 
 :root[data-motion="bold"] {
-  --motion-enter: 950ms; --motion-exit: 500ms; --motion-move: 450ms;
-  --motion-distance: 26px; --motion-scale-from: 0.85;
-  --motion-stagger: 55ms;  --motion-max-staggered: 6;
-  --motion-hero: 520ms;    --motion-parallax: 0.3;
+  --motion-enter: 1100ms; --motion-exit: 620ms; --motion-move: 450ms;
+  --motion-distance: 36px; --motion-scale-from: 0.85;
+  --motion-stagger: 65ms;  --motion-max-staggered: 6;
+  --motion-hero: 650ms;    --motion-parallax: 0.3;
+  --motion-reveal: 550ms;  --motion-turn: 11deg;
+  --motion-hover: 260ms;   --motion-press: 260ms;  --motion-press-scale: 0.95;
+  --motion-nudge: 6px;     --motion-lift: 5px;     --motion-release: 390ms;
+  --motion-pop: 350ms;     --motion-pop-scale: 1.1;
   --ease-in: var(--ease-out-quint); --ease-out: var(--ease-in-cubic);
 }
 ```

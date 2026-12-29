@@ -1,0 +1,333 @@
+{
+  "title": "Ledger - invoices, in motion",
+  "summary": "Twelve proposed motions for one invoices page, in seven groups. Every number on a card is read from the skill's own tables (SKILL.md for the mode, references/motion.md for the row), never typed into the preview.",
+  "page": {
+    "name": "Ledger · Invoices",
+    "job": "See what is outstanding and chase it",
+    "mode": "medium",
+    "theme": "dark",
+    "direction": "ltr",
+    "tokens": {
+      "colors": {
+        "surface": "#0F1211",
+        "surfaceAlt": "#161B19",
+        "text": "#ECEFEE",
+        "muted": "#8A938F",
+        "accent": "#B8F26A",
+        "onAccent": "#10200A",
+        "border": "#262E2A"
+      },
+      "type": {
+        "family": "Instrument Sans",
+        "display": {
+          "size": 40,
+          "weight": 600,
+          "height": 1.1,
+          "tracking": -0.8
+        },
+        "title": {
+          "size": 18,
+          "weight": 600,
+          "height": 1.25,
+          "tracking": -0.2
+        },
+        "body": {
+          "size": 14,
+          "weight": 400,
+          "height": 1.5,
+          "tracking": 0
+        },
+        "label": {
+          "size": 11.5,
+          "weight": 500,
+          "height": 1.2,
+          "tracking": 0.4
+        }
+      },
+      "radii": {
+        "card": 14,
+        "button": 10
+      },
+      "space": 8
+    },
+    "viewport": {
+      "width": 1040,
+      "height": 1010
+    },
+    "blocks": [
+      {
+        "kind": "nav",
+        "id": "nav",
+        "brand": "Ledger",
+        "links": [
+          "Overview",
+          "Invoices",
+          "Clients"
+        ],
+        "cta": "New invoice"
+      },
+      {
+        "kind": "heading",
+        "id": "hero",
+        "text": "Invoices, without the chase."
+      },
+      {
+        "kind": "text",
+        "id": "sub",
+        "text": "Send, track and reconcile in one place. Ledger reads your bank feed, so nothing sits unpaid for weeks without anyone noticing."
+      },
+      {
+        "kind": "chips",
+        "id": "filters",
+        "items": [
+          "All",
+          "Draft",
+          "Sent",
+          "Overdue"
+        ],
+        "active": 2
+      },
+      {
+        "kind": "field",
+        "id": "field",
+        "label": "Search invoices",
+        "value": "acme"
+      },
+      {
+        "kind": "stat",
+        "id": "stat",
+        "label": "Outstanding",
+        "value": "€18,420"
+      },
+      {
+        "kind": "row",
+        "id": "row1",
+        "title": "Acme Studio",
+        "meta": "INV-0142 · due 16 Dec",
+        "value": "€4,200"
+      },
+      {
+        "kind": "row",
+        "id": "row2",
+        "title": "Northwind Labs",
+        "meta": "INV-0141 · 12 days late",
+        "value": "€9,800"
+      },
+      {
+        "kind": "row",
+        "id": "row3",
+        "title": "Bakery Nine",
+        "meta": "INV-0140 · due 21 Dec",
+        "value": "€4,420"
+      },
+      {
+        "kind": "card",
+        "id": "card",
+        "title": "Acme Studio",
+        "meta": "INV-0142",
+        "rows": [
+          {
+            "label": "Issued",
+            "value": "2 December"
+          },
+          {
+            "label": "Due",
+            "value": "16 December"
+          }
+        ]
+      },
+      {
+        "kind": "space",
+        "grow": true
+      },
+      {
+        "kind": "badge",
+        "id": "toast",
+        "text": "Reminder sent to Mira"
+      },
+      {
+        "kind": "button",
+        "id": "cta",
+        "label": "Send reminder"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "id": "navigation",
+      "name": "Navigation",
+      "order": 1
+    },
+    {
+      "id": "lists",
+      "name": "Lists",
+      "order": 2
+    },
+    {
+      "id": "overlays",
+      "name": "Overlays",
+      "order": 3
+    },
+    {
+      "id": "feedback",
+      "name": "Feedback",
+      "order": 4
+    },
+    {
+      "id": "data",
+      "name": "Data",
+      "order": 5
+    },
+    {
+      "id": "scroll",
+      "name": "Scroll",
+      "order": 7
+    },
+    {
+      "id": "reveals",
+      "name": "Reveals",
+      "order": 6
+    }
+  ],
+  "proposals": [
+    {
+      "id": "route-rise",
+      "name": "The new route rises into place",
+      "group": "navigation",
+      "row": "route-page-change",
+      "mode": "bold",
+      "targets": [
+        "hero",
+        "sub"
+      ],
+      "why": "A forward navigation has to read as forward. The heading and its line arrive together, the old page leaves in the opposite direction."
+    },
+    {
+      "id": "tabs-swap",
+      "name": "The list slides in the direction you moved",
+      "group": "navigation",
+      "row": "tab-segmented-content",
+      "mode": "medium",
+      "targets": [
+        "card"
+      ],
+      "why": "The filters are a segmented control, so the panel follows the direction of travel and the tab itself never jumps."
+    },
+    {
+      "id": "rows-stagger",
+      "name": "Three invoices arrive in order",
+      "group": "lists",
+      "row": "list-item-enter",
+      "mode": "medium",
+      "targets": [
+        "row1",
+        "row2",
+        "row3"
+      ],
+      "why": "The stagger only covers the first screenful, and the cap keeps the third row from waiting on a long queue."
+    },
+    {
+      "id": "row-removed",
+      "name": "A settled invoice leaves without a jump",
+      "group": "lists",
+      "row": "list-item-remove",
+      "mode": "medium",
+      "targets": [
+        "row2"
+      ],
+      "why": "The row leaves with a slide and a fade, and the rows under it close the gap with FLIP rather than a height animation."
+    },
+    {
+      "id": "dialog-open",
+      "name": "The invoice opens as a dialog",
+      "group": "overlays",
+      "row": "modal-dialog",
+      "mode": "bold",
+      "targets": [
+        "card"
+      ],
+      "why": "One dialog per page, so it can afford the mode's full weight; the backdrop fades under it.",
+      "motion": {
+        "duration": 420,
+        "easing": "ease-out quint"
+      }
+    },
+    {
+      "id": "toast-in",
+      "name": "The confirmation slides off the trigger",
+      "group": "overlays",
+      "row": "popover-menu-tooltip",
+      "mode": "calm",
+      "targets": [
+        "toast"
+      ],
+      "why": "A toast is small and near, so it moves least. Calm keeps it from competing with the work underneath."
+    },
+    {
+      "id": "reminder-sent",
+      "name": "The check lands, once",
+      "group": "feedback",
+      "row": "success",
+      "mode": "bold",
+      "targets": [
+        "cta"
+      ],
+      "why": "Sending a reminder is the moment the page exists for, so it gets the one celebration in this flow and nothing else does."
+    },
+    {
+      "id": "search-miss",
+      "name": "The search box refuses the value",
+      "group": "feedback",
+      "row": "error",
+      "mode": "medium",
+      "targets": [
+        "field"
+      ],
+      "why": "A shake on translate, three beats, then the message. It never moves the layout under the pointer."
+    },
+    {
+      "id": "total-changed",
+      "name": "The outstanding total counts over",
+      "group": "data",
+      "row": "number-or-value-change",
+      "mode": "medium",
+      "targets": [
+        "stat"
+      ],
+      "why": "A value that arrives from the server cross-fades in the direction of the change, so the eye reads the sign."
+    },
+    {
+      "id": "detail-card-turn",
+      "name": "The detail card turns to face you",
+      "group": "reveals",
+      "row": "3d-flip-turn",
+      "mode": "medium",
+      "targets": [
+        "card"
+      ],
+      "why": "A small turn on Y tells the eye the card arrived from behind the page. The angle and the timing are the mode's own, so Bold turns further without a second rule."
+    },
+    {
+      "id": "section-reveal",
+      "name": "The detail card arrives as you scroll",
+      "group": "scroll",
+      "row": "scroll-reveal",
+      "mode": "medium",
+      "targets": [
+        "card"
+      ],
+      "why": "One reveal per section, once. Content below the fold appears without animation."
+    },
+    {
+      "id": "header-state",
+      "name": "The header changes state, not position",
+      "group": "scroll",
+      "row": "scroll-linked-header",
+      "mode": "calm",
+      "targets": [
+        "nav"
+      ],
+      "why": "Calm is the mode where the header simply sticks: the skill times no motion for this row here, and the card says so rather than inventing one."
+    }
+  ]
+}

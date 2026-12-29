@@ -117,20 +117,40 @@ class ModeNumbers(unittest.TestCase):
         self.motion = read(REF / "motion.md")
 
     def test_enter_exit_match(self):
-        for value in ("250 / 200 ms", "600 / 400 ms", "950 / 500 ms"):
+        for value in ("700 / 375 ms", "950 / 500 ms", "1100 / 620 ms"):
             self.assertIn(value, self.skill)
-        for value in ("--motion-enter: 250ms", "--motion-enter: 600ms", "--motion-enter: 950ms",
-                      "--motion-exit: 200ms", "--motion-exit: 400ms", "--motion-exit: 500ms"):
+        for value in ("--motion-enter: 700ms", "--motion-enter: 950ms", "--motion-enter: 1100ms",
+                      "--motion-exit: 375ms", "--motion-exit: 500ms", "--motion-exit: 620ms"):
             self.assertIn(value, self.motion)
 
     def test_distance_matches(self):
-        for value in ("--motion-distance: 8px", "--motion-distance: 16px", "--motion-distance: 26px"):
+        for value in ("--motion-distance: 20px", "--motion-distance: 26px",
+                      "--motion-distance: 36px"):
             self.assertIn(value, self.motion)
 
     def test_stagger_matches(self):
-        self.assertIn("--motion-stagger: 0ms", self.motion)
-        self.assertIn("--motion-stagger: 35ms", self.motion)
+        self.assertIn("--motion-stagger: 40ms", self.motion)
         self.assertIn("--motion-stagger: 55ms", self.motion)
+        self.assertIn("--motion-stagger: 65ms", self.motion)
+
+    def test_the_new_primitives_are_in_both_places(self):
+        for row in ("Reveal (scroll in)", "Turn (3D flip)", "Hover", "Press", "Press scale",
+                    "Nudge", "Lift", "Release (drag settle)", "Pop (success)"):
+            self.assertIn("| %s |" % row, self.skill, row)
+        for token in ("--motion-reveal", "--motion-turn", "--motion-press-scale",
+                      "--motion-nudge", "--motion-lift", "--motion-release",
+                      "--motion-pop", "--motion-pop-scale"):
+            self.assertIn(token, self.motion)
+
+    def test_calm_is_three_quarters_of_medium(self):
+        self.assertIn("three quarters of Medium", self.skill)
+        pairs = [("--motion-enter: 700ms", "--motion-enter: 950ms"),
+                 ("--motion-distance: 20px", "--motion-distance: 26px"),
+                 ("--motion-reveal: 240ms", "--motion-reveal: 320ms"),
+                 ("--motion-pop: 165ms", "--motion-pop: 220ms")]
+        for calm, medium in pairs:
+            self.assertIn(calm, self.motion)
+            self.assertIn(medium, self.motion)
 
     def test_reduced_motion_uses_one_millisecond(self):
         self.assertIn("--motion-enter: 1ms", self.motion)
