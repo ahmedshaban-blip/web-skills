@@ -14,10 +14,10 @@ Nothing comes before this question. Ask it first, before Discover, before the in
 **Integration mode, or audit mode?**
 
 - **Integration mode** builds the integration end to end. Continue at Step 1.
-- **Audit mode** inspects an existing ad integration and verifies it: one named page, several pages, or every page. It operates on a site that **already has ads**; if Discover finds no ad code, say so and stop, because an audit of an empty site is an integration he did not ask for. Ask the scope next and audit only what he named.
+- **Audit mode** inspects an existing ad integration and verifies it: one named page, several pages, or every page. It operates on a site that **already has ads**; if Discover finds no ad code, say so and stop, because an audit of an empty site is an integration the user did not ask for. Ask the scope next and audit only what the user named.
 - Audit mode's cases, report and rules are in `references/audit.md`; read it before the first check. It **never edits code**: it reports, then asks whether to fix.
 
-**Done when**: he has named one mode, and in audit mode the scope too.
+**Done when**: the user has named one mode, and in audit mode the scope too.
 
 ## Scope, said plainly
 
@@ -28,17 +28,17 @@ Nothing comes before this question. Ask it first, before Discover, before the in
 
 ## Step 1 - Framework, before the rest
 
-Ask this before Discover, and take one or several answers: **React, Next.js, plain HTML/CSS/JS.** Nothing starts until he answers; the answer decides which adapter, which reference and which audit cases apply.
+Ask this before Discover, and take one or several answers: **React, Next.js, plain HTML/CSS/JS.** Nothing starts until the user answers; the answer decides which adapter, which reference and which audit cases apply.
 
 - **React**: a component over the core, mounted on the client only.
-- **Next.js**: a client component plus `next/script`, with the server boundary stated. The app router and the pages router are different enough to say which one he is on.
+- **Next.js**: a client component plus `next/script`, with the server boundary stated. The app router and the pages router are different enough to say which one the user is on.
 - **Plain HTML/CSS/JS**: a script tag and a slot element per page.
 - **More than one**: one adapter per framework, and the plan says so.
-- **Something else** (Vue, Svelte, Astro, a site builder): say that this skill's adapters do not cover it, offer the plain HTML route inside that framework, and let him choose.
+- **Something else** (Vue, Svelte, Astro, a site builder): say that this skill's adapters do not cover it, offer the plain HTML route inside that framework, and let the user choose.
 
 ## Step 2 - Ad intensity, before placement discovery
 
-Ask which level he wants, and say what each one costs him, not just its name:
+Ask which level the user wants, and say what each one costs them, not just its name:
 
 - **Intensive**: the highest revenue, ads in as many places as possible, and the reader's experience is the price.
 - **Normal**: revenue and reader experience balanced.
@@ -48,7 +48,7 @@ The level changes frequency, never the safety rules; `intensity.md` has the per-
 
 **Invariant at every level**: no ads before consent resolves, no ads on a page with no content, no ad over a control, no ad that shifts the layout under the reader, and no rewarded unit without an opt-in screen. A level raises frequency and never lifts a rule.
 
-Asked here because it decides how deep discovery goes and what the plan proposes; asking afterwards means analysing the same pages twice. Done when he has named one level and it is written into the plan.
+Asked here because it decides how deep discovery goes and what the plan proposes; asking afterwards means analysing the same pages twice. Done when the user has named one level and it is written into the plan.
 
 ## Step 3 - Discover
 
@@ -59,9 +59,9 @@ Asked here because it decides how deep discovery goes and what the plan proposes
 ### 3b. Placement discovery, before any code
 Run `python3 scripts/page_map.py --root . --out .ads/page_map.json` for the inventory: one call, compact JSON, framework, pages, routes and candidates. Do not grep for pages, and open only the candidates it returns.
 
-For a site with no ads yet, propose where they go: `placement.md`. Print the three column table (page, ad type, when it shows) with the trigger as the reader's action, and one line naming the pages left without ads and why, scaled by the level he chose. **Wait for approval**; no ad code before it.
+For a site with no ads yet, propose where they go: `placement.md`. Print the three column table (page, ad type, when it shows) with the trigger as the reader's action, and one line naming the pages left without ads and why, scaled by the level the user chose. **Wait for approval**; no ad code before it.
 
-Write what you find into one scratch file, `.ads/run.json`: the page map, the values he gave you, the versions you read, and each decision with its reason. Every later step reads that file instead of going back to the code, so each file is read once in the whole run.
+Write what you find into one scratch file, `.ads/run.json`: the page map, the values the user gave you, the versions you read, and each decision with its reason. Every later step reads that file instead of going back to the code, so each file is read once in the whole run.
 
 **Done when**: the page list, the framework and router, the existing ad and consent code, a flag for an existing ads.txt, the scratch file, and an approved placement proposal.
 
@@ -70,16 +70,16 @@ Write what you find into one scratch file, `.ads/run.json`: the page map, the va
 Ask all questions **before writing any code**, in this order. Skip a question only when the prompt or Discover already answers it, and say in one line which question you skipped and why.
 
 ### 4a. AdSense, Ad Manager, or both
-Ask it before the format list. `decisions.md` has the decision test. The answer decides whether he needs an account review, a line item, or both.
+Ask it before the format list. `decisions.md` has the decision test. The answer decides whether the user needs an account review, a line item, or both.
 
 ### 4b. Network and formats
 Which of display, in-feed, in-article, anchor, vignette, web interstitial, rewarded. Name only the formats that route really has: rewarded and the web interstitial are Ad Manager, anchor and vignette are AdSense Auto ads.
 
 ### 4c. Placement, trigger and refresh caps
-For each format: which pages, where, and which action triggers it. The refresh cap and any frequency cap are **his choice**: ask for the numbers and do not propose defaults.
+For each format: which pages, where, and which action triggers it. The refresh cap and any frequency cap are **the user's choice**: ask for the numbers and do not propose defaults.
 
 ### 4d. IDs, from the checklist
-Print `prerequisites.md` for the route he chose and walk it in order. It says what each value is, the exact page to open, and what to paste back. A missing value stops the step; never invent one or leave a placeholder.
+Print `prerequisites.md` for the route the user chose and walk it in order. It says what each value is, the exact page to open, and what to paste back. A missing value stops the step; never invent one or leave a placeholder.
 
 ### 4e. Consent and ads.txt
 The consent platform (a Google-certified CMP where the regions require one), the regions served, and whether ads.txt is already published.
@@ -98,12 +98,12 @@ Write a plan artifact listing every file to create or modify, with what changes 
 In this order, from the approved plan.
 
 1. **The script, once.** The vendor tag in one place, loaded once per page (`architecture.md`).
-2. **Consent before any request.** The gate the page already has, or the CMP he chose; no request goes out while it is unresolved (`consent.md`).
+2. **Consent before any request.** The gate the page already has, or the CMP the user chose; no request goes out while it is unresolved (`consent.md`).
 3. **The core.** `ads_core.js` from `examples/ads_core.js`: the formats, the slot registry, the gate, and the one initialization.
 4. **The adapter.** One per framework: `examples/html_ads.html`, `examples/react_ads.jsx`, `examples/next_ads.jsx`, all over the core. `frameworks.md` has the rules for each.
 5. **The slots and pages**, then **ads.txt** at the site root.
 
-A rewarded trigger calls the rewarded path and nothing else: the reward fires from the slot's granted event, and the opt-in screen is his. The per-format table is in `frameworks.md`.
+A rewarded trigger calls the rewarded path and nothing else: the reward fires from the slot's granted event, and the opt-in screen is the user's. The per-format table is in `frameworks.md`.
 
 **Done when**: every file in the approved plan exists, and every slot call matches its format.
 
@@ -121,12 +121,12 @@ A rewarded trigger calls the rewarded path and nothing else: the reward fires fr
 - **The vendor tag loads once**, from the vendor's own domain, never from a copy, a bundler alias or a second loader.
 - **Slots are destroyed when their page unmounts**, and one element never carries two slots.
 - **A slot reserves its height before the ad fills**, so nothing shifts under the reader.
-- **Refresh and frequency caps are his numbers.** No default, no recommendation.
+- **Refresh and frequency caps are the user's numbers.** No default, no recommendation.
 - **No invented ID and no real-looking placeholder.** A missing value stops the plan.
 - **No code before plan approval**, and no ad code before the placement proposal is approved.
 - **Never remove an existing dependency**, and take the page inventory from the script and the routes, not from reading every file.
 - **A network or format this skill does not implement is labelled as planned**, in the plan and in the walkthrough.
-- **Each rule lives in one file**, the others point at it, and when a value is unknown you ask him rather than searching the project to infer it.
+- **Each rule lives in one file**, the others point at it, and when a value is unknown you ask the user rather than searching the project to infer it.
 
 ## References
 
