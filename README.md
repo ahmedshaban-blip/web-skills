@@ -40,6 +40,7 @@ That staging folder also holds older drafts of skills that already exist at the 
 - [`react-seo-enhancer`](#react-seo-enhancer) - Audit and improve Technical SEO for React/Next.js applications, including rendering strategies, metadata, open graph, se...
 - [`react-web-app-audit`](#react-web-app-audit) - Audits React web apps for correctness, security, accessibility, performance, testing, SEO, and release readiness. Use wh...
 - [`vercel-react-best-practices`](#vercel-react-best-practices) - React and Next.js performance optimization guidelines from Vercel Engineering. This skill should be used when writing, r...
+- [`web-ads-integration`](#web-ads-integration) - Integrate ads into a web app, or audit an integration that already exists. Use when the user wants to add, configure or monetize ads on a site: Google AdSense or Google Ad Manager on React.js, Next.js or plain HTML/CSS/JS, with display, in-feed, in-article, anchor, vignette, web interstitial or rewarded units, plus the consent platform and ads.txt...
 - [`web-hillclimb`](#web-hillclimb) - Improve one web page or UI flow in reversible rounds using Playwright Chromium screenshots, independent screenshot revie...
 - [`web-pilot`](#web-pilot) - Drive a running web app from the shell with the fewest tokens: the page as numbered lines, one command per action, and only what changed...
 - [`web-motion-design`](#web-motion-design) - Design and build distinctive web screens with deliberate motion in three modes (calm, medium, bold), picking the right tool per motion and refusing jank, layout shift and motion that ignores prefers-reduced-motion...
@@ -124,6 +125,15 @@ React and Next.js performance optimization guidelines from Vercel Engineering. T
 
 - **Invoke:** picked up from its description when the task matches; it has no command line of its own.
 - **Requires:** the skill's own docs do not list separate requirements.
+- **Standalone:** yes, nothing else in this repo has to be installed for it to work.
+
+### `web-ads-integration`
+
+Integrate ads into a web app, or audit an integration that already exists. Use when the user wants to add, configure or monetize ads on a site: Google AdSense or Google Ad Manager on React.js, Next.js or plain HTML/CSS/JS, with display, in-feed, in-article, anchor, vignette, web interstitial or rewarded units, plus the consent platform and ads.txt. It opens with a mode gate (integration, or an audit of an existing integration), then a framework choice, then an ad intensity level, then a placement table he approves before any code.
+
+- **Invoke:** picked up from its description when the task matches; it has no command line of its own.
+- **Requires:** Python 3.9+ for `scripts/page_map.py` and the test suite. No npm packages.
+- **Limits:** AdSense and Ad Manager only. Other networks are a plan, not code. It states what the web cannot do the same way as mobile: AdSense has no test ad units and no rewarded format, site approval gates serving, and the interstitial equivalent is a vignette or an Ad Manager web interstitial.
 - **Standalone:** yes, nothing else in this repo has to be installed for it to work.
 
 ### `web-hillclimb`
