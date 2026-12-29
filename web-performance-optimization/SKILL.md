@@ -1,646 +1,120 @@
 ---
 name: web-performance-optimization
-description: "Optimize website and web application performance including loading speed, Core Web Vitals, bundle size, caching strategies, and runtime performance"
+description: "Audit or optimize the performance of a web app, and prove every cause. Use when a page or a site is slow, janky, heavy or expensive to load, or when the user asks for a performance audit, Core Web Vitals work, a smaller bundle, fewer or faster requests, a memory or frame rate investigation, or a fix plan: React.js, Next.js or plain HTML/CSS/JS. It opens with a mode gate (audit, or optimize after an audit), then a scope (one page, or the whole site), then one detection pass that returns compact JSON. The audit is a catalogue of cases by domain, each tagged page-level or site-level and by framework, each saying how to detect it and what proves the cause; a case that does not apply is reported as not run, never as a failure. Every finding carries five fields: symptom, what the user will notice, the cause, the location, and the evidence. Audit mode never edits code: it reports, orders by impact, and asks. No version is pinned and no metric threshold is stated unless it was read from the official source that day."
 ---
 
 # Web Performance Optimization
 
-## Overview
-
-Help developers optimize website and web application performance to improve user experience, SEO rankings, and conversion rates. This skill provides systematic approaches to measure, analyze, and improve loading speed, runtime performance, and Core Web Vitals metrics.
-
-## When to Use This Skill
-
-- Use when website or app is loading slowly
-- Use when optimizing for Core Web Vitals (LCP, FID, CLS)
-- Use when reducing JavaScript bundle size
-- Use when improving Time to Interactive (TTI)
-- Use when optimizing images and assets
-- Use when implementing caching strategies
-- Use when debugging performance bottlenecks
-- Use when preparing for performance audits
-
-## How It Works
-
-### Step 1: Measure Current Performance
-
-I'll help you establish baseline metrics:
-- Run Lighthouse audits
-- Measure Core Web Vitals (LCP, FID, CLS)
-- Check bundle sizes
-- Analyze network waterfall
-- Identify performance bottlenecks
-
-### Step 2: Identify Issues
-
-Analyze performance problems:
-- Large JavaScript bundles
-- Unoptimized images
-- Render-blocking resources
-- Slow server response times
-- Missing caching headers
-- Layout shifts
-- Long tasks blocking main thread
-
-### Step 3: Prioritize Optimizations
-
-Focus on high-impact improvements:
-- Critical rendering path optimization
-- Code splitting and lazy loading
-- Image optimization
-- Caching strategies
-- Third-party script optimization
-
-### Step 4: Implement Optimizations
-
-Apply performance improvements:
-- Optimize assets (images, fonts, CSS, JS)
-- Implement code splitting
-- Add caching headers
-- Lazy load non-critical resources
-- Optimize critical rendering path
-
-### Step 5: Verify Improvements
-
-Measure impact of changes:
-- Re-run Lighthouse audits
-- Compare before/after metrics
-- Monitor real user metrics (RUM)
-- Test on different devices and networks
-
-## Examples
-
-### Example 1: Optimizing Core Web Vitals
-
-```markdown
-## Performance Audit Results
-
-### Current Metrics (Before Optimization)
-- **LCP (Largest Contentful Paint):** 4.2s ❌ (should be < 2.5s)
-- **FID (First Input Delay):** 180ms ❌ (should be < 100ms)
-- **CLS (Cumulative Layout Shift):** 0.25 ❌ (should be < 0.1)
-- **Lighthouse Score:** 62/100
-
-### Issues Identified
-
-1. **LCP Issue:** Hero image (2.5MB) loads slowly
-2. **FID Issue:** Large JavaScript bundle (850KB) blocks main thread
-3. **CLS Issue:** Images without dimensions cause layout shifts
-
-### Optimization Plan
-
-#### Fix LCP (Largest Contentful Paint)
-
-**Problem:** Hero image is 2.5MB and loads slowly
-
-**Solutions:**
-\`\`\`html
-<!-- Before: Unoptimized image -->
-<img src="/hero.jpg" alt="Hero">
-
-<!-- After: Optimized with modern formats -->
-<picture>
-  <source srcset="/hero.avif" type="image/avif">
-  <source srcset="/hero.webp" type="image/webp">
-  <img 
-    src="/hero.jpg" 
-    alt="Hero"
-    width="1200" 
-    height="600"
-    loading="eager"
-    fetchpriority="high"
-  >
-</picture>
-\`\`\`
-
-**Additional optimizations:**
-- Compress image to < 200KB
-- Use CDN for faster delivery
-- Preload hero image: `<link rel="preload" as="image" href="/hero.avif">`
-
-#### Fix FID (First Input Delay)
-
-**Problem:** 850KB JavaScript bundle blocks main thread
-
-**Solutions:**
-
-1. **Code Splitting:**
-\`\`\`javascript
-// Before: Everything in one bundle
-import { HeavyComponent } from './HeavyComponent';
-import { Analytics } from './analytics';
-import { ChatWidget } from './chat';
-
-// After: Lazy load non-critical code
-const HeavyComponent = lazy(() => import('./HeavyComponent'));
-const ChatWidget = lazy(() => import('./chat'));
-
-// Load analytics after page interactive
-if (typeof window !== 'undefined') {
-  window.addEventListener('load', () => {
-    import('./analytics').then(({ Analytics }) => {
-      Analytics.init();
-    });
-  });
-}
-\`\`\`
-
-2. **Remove Unused Dependencies:**
-\`\`\`bash
-# Analyze bundle
-npx webpack-bundle-analyzer
-
-# Remove unused packages
-npm uninstall moment  # Use date-fns instead (smaller)
-npm install date-fns
-\`\`\`
-
-3. **Defer Non-Critical Scripts:**
-\`\`\`html
-<!-- Before: Blocks rendering -->
-<script src="/analytics.js"></script>
-
-<!-- After: Deferred -->
-<script src="/analytics.js" defer></script>
-\`\`\`
-
-#### Fix CLS (Cumulative Layout Shift)
-
-**Problem:** Images without dimensions cause layout shifts
-
-**Solutions:**
-\`\`\`html
-<!-- Before: No dimensions -->
-<img src="/product.jpg" alt="Product">
-
-<!-- After: With dimensions -->
-<img 
-  src="/product.jpg" 
-  alt="Product"
-  width="400" 
-  height="300"
-  style="aspect-ratio: 4/3;"
->
-\`\`\`
-
-**For dynamic content:**
-\`\`\`css
-/* Reserve space for content that loads later */
-.skeleton-loader {
-  min-height: 200px;
-  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-  background-size: 200% 100%;
-  animation: loading 1.5s infinite;
-}
-
-@keyframes loading {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-\`\`\`
-
-### Results After Optimization
-
-- **LCP:** 1.8s ✅ (improved by 57%)
-- **FID:** 45ms ✅ (improved by 75%)
-- **CLS:** 0.05 ✅ (improved by 80%)
-- **Lighthouse Score:** 94/100 ✅
-```
-
-### Example 2: Reducing JavaScript Bundle Size
-
-```markdown
-## Bundle Size Optimization
-
-### Current State
-- **Total Bundle:** 850KB (gzipped: 280KB)
-- **Main Bundle:** 650KB
-- **Vendor Bundle:** 200KB
-- **Load Time (3G):** 8.2s
-
-### Analysis
-
-\`\`\`bash
-# Analyze bundle composition
-npx webpack-bundle-analyzer dist/stats.json
-\`\`\`
-
-**Findings:**
-1. Moment.js: 67KB (can replace with date-fns: 12KB)
-2. Lodash: 72KB (using entire library, only need 5 functions)
-3. Unused code: ~150KB of dead code
-4. No code splitting: Everything in one bundle
-
-### Optimization Steps
-
-#### 1. Replace Heavy Dependencies
-
-\`\`\`bash
-# Remove moment.js (67KB) → Use date-fns (12KB)
-npm uninstall moment
-npm install date-fns
-
-# Before
-import moment from 'moment';
-const formatted = moment(date).format('YYYY-MM-DD');
-
-# After
-import { format } from 'date-fns';
-const formatted = format(date, 'yyyy-MM-dd');
-\`\`\`
-
-**Savings:** 55KB
-
-#### 2. Use Lodash Selectively
-
-\`\`\`javascript
-// Before: Import entire library (72KB)
-import _ from 'lodash';
-const unique = _.uniq(array);
-
-// After: Import only what you need (5KB)
-import uniq from 'lodash/uniq';
-const unique = uniq(array);
-
-// Or use native methods
-const unique = [...new Set(array)];
-\`\`\`
-
-**Savings:** 67KB
-
-#### 3. Implement Code Splitting
-
-\`\`\`javascript
-// Next.js example
-import dynamic from 'next/dynamic';
-
-// Lazy load heavy components
-const Chart = dynamic(() => import('./Chart'), {
-  loading: () => <div>Loading chart...</div>,
-  ssr: false
-});
-
-const AdminPanel = dynamic(() => import('./AdminPanel'), {
-  loading: () => <div>Loading...</div>
-});
-
-// Route-based code splitting (automatic in Next.js)
-// pages/admin.js - Only loaded when visiting /admin
-// pages/dashboard.js - Only loaded when visiting /dashboard
-\`\`\`
-
-#### 4. Remove Dead Code
-
-\`\`\`javascript
-// Enable tree shaking in webpack.config.js
-module.exports = {
-  mode: 'production',
-  optimization: {
-    usedExports: true,
-    sideEffects: false
-  }
-};
-
-// In package.json
-{
-  "sideEffects": false
-}
-\`\`\`
-
-#### 5. Optimize Third-Party Scripts
-
-\`\`\`html
-<!-- Before: Loads immediately -->
-<script src="https://analytics.com/script.js"></script>
-
-<!-- After: Load after page interactive -->
-<script>
-  window.addEventListener('load', () => {
-    const script = document.createElement('script');
-    script.src = 'https://analytics.com/script.js';
-    script.async = true;
-    document.body.appendChild(script);
-  });
-</script>
-\`\`\`
-
-### Results
-
-- **Total Bundle:** 380KB ✅ (reduced by 55%)
-- **Main Bundle:** 180KB ✅
-- **Vendor Bundle:** 80KB ✅
-- **Load Time (3G):** 3.1s ✅ (improved by 62%)
-```
-
-### Example 3: Image Optimization Strategy
-
-```markdown
-## Image Optimization
-
-### Current Issues
-- 15 images totaling 12MB
-- No modern formats (WebP, AVIF)
-- No responsive images
-- No lazy loading
-
-### Optimization Strategy
-
-#### 1. Convert to Modern Formats
-
-\`\`\`bash
-# Install image optimization tools
-npm install sharp
-
-# Conversion script (optimize-images.js)
-const sharp = require('sharp');
-const fs = require('fs');
-const path = require('path');
-
-async function optimizeImage(inputPath, outputDir) {
-  const filename = path.basename(inputPath, path.extname(inputPath));
-  
-  // Generate WebP
-  await sharp(inputPath)
-    .webp({ quality: 80 })
-    .toFile(path.join(outputDir, \`\${filename}.webp\`));
-  
-  // Generate AVIF (best compression)
-  await sharp(inputPath)
-    .avif({ quality: 70 })
-    .toFile(path.join(outputDir, \`\${filename}.avif\`));
-  
-  // Generate optimized JPEG fallback
-  await sharp(inputPath)
-    .jpeg({ quality: 80, progressive: true })
-    .toFile(path.join(outputDir, \`\${filename}.jpg\`));
-}
-
-// Process all images
-const images = fs.readdirSync('./images');
-images.forEach(img => {
-  optimizeImage(\`./images/\${img}\`, './images/optimized');
-});
-\`\`\`
-
-#### 2. Implement Responsive Images
-
-\`\`\`html
-<!-- Responsive images with modern formats -->
-<picture>
-  <!-- AVIF for browsers that support it (best compression) -->
-  <source 
-    srcset="
-      /images/hero-400.avif 400w,
-      /images/hero-800.avif 800w,
-      /images/hero-1200.avif 1200w
-    "
-    type="image/avif"
-    sizes="(max-width: 768px) 100vw, 50vw"
-  >
-  
-  <!-- WebP for browsers that support it -->
-  <source 
-    srcset="
-      /images/hero-400.webp 400w,
-      /images/hero-800.webp 800w,
-      /images/hero-1200.webp 1200w
-    "
-    type="image/webp"
-    sizes="(max-width: 768px) 100vw, 50vw"
-  >
-  
-  <!-- JPEG fallback -->
-  <img 
-    src="/images/hero-800.jpg"
-    srcset="
-      /images/hero-400.jpg 400w,
-      /images/hero-800.jpg 800w,
-      /images/hero-1200.jpg 1200w
-    "
-    sizes="(max-width: 768px) 100vw, 50vw"
-    alt="Hero image"
-    width="1200"
-    height="600"
-    loading="lazy"
-  >
-</picture>
-\`\`\`
-
-#### 3. Lazy Loading
-
-\`\`\`html
-<!-- Native lazy loading -->
-<img 
-  src="/image.jpg" 
-  alt="Description"
-  loading="lazy"
-  width="800"
-  height="600"
->
-
-<!-- Eager loading for above-the-fold images -->
-<img 
-  src="/hero.jpg" 
-  alt="Hero"
-  loading="eager"
-  fetchpriority="high"
->
-\`\`\`
-
-#### 4. Next.js Image Component
-
-\`\`\`javascript
-import Image from 'next/image';
-
-// Automatic optimization
-<Image
-  src="/hero.jpg"
-  alt="Hero"
-  width={1200}
-  height={600}
-  priority  // For above-the-fold images
-  quality={80}
-/>
-
-// Lazy loaded
-<Image
-  src="/product.jpg"
-  alt="Product"
-  width={400}
-  height={300}
-  loading="lazy"
-/>
-\`\`\`
-
-### Results
-
-| Metric | Before | After | Improvement |
-|--------|--------|-------|-------------|
-| Total Image Size | 12MB | 1.8MB | 85% reduction |
-| LCP | 4.5s | 1.6s | 64% faster |
-| Page Load (3G) | 18s | 4.2s | 77% faster |
-```
-
-## Best Practices
-
-### ✅ Do This
-
-- **Measure First** - Always establish baseline metrics before optimizing
-- **Use Lighthouse** - Run audits regularly to track progress
-- **Optimize Images** - Use modern formats (WebP, AVIF) and responsive images
-- **Code Split** - Break large bundles into smaller chunks
-- **Lazy Load** - Defer non-critical resources
-- **Cache Aggressively** - Set proper cache headers for static assets
-- **Minimize Main Thread Work** - Keep JavaScript execution under 50ms chunks
-- **Preload Critical Resources** - Use `<link rel="preload">` for critical assets
-- **Use CDN** - Serve static assets from CDN for faster delivery
-- **Monitor Real Users** - Track Core Web Vitals from real users
-
-### ❌ Don't Do This
-
-- **Don't Optimize Blindly** - Measure first, then optimize
-- **Don't Ignore Mobile** - Test on real mobile devices and slow networks
-- **Don't Block Rendering** - Avoid render-blocking CSS and JavaScript
-- **Don't Load Everything Upfront** - Lazy load non-critical resources
-- **Don't Forget Dimensions** - Always specify image width/height
-- **Don't Use Synchronous Scripts** - Use async or defer attributes
-- **Don't Ignore Third-Party Scripts** - They often cause performance issues
-- **Don't Skip Compression** - Always compress and minify assets
-
-## Common Pitfalls
-
-### Problem: Optimized for Desktop but Slow on Mobile
-**Symptoms:** Good Lighthouse score on desktop, poor on mobile
-**Solution:**
-- Test on real mobile devices
-- Use Chrome DevTools mobile throttling
-- Optimize for 3G/4G networks
-- Reduce JavaScript execution time
-```bash
-# Test with throttling
-lighthouse https://yoursite.com --throttling.cpuSlowdownMultiplier=4
-```
-
-### Problem: Large JavaScript Bundle
-**Symptoms:** Long Time to Interactive (TTI), high FID
-**Solution:**
-- Analyze bundle with webpack-bundle-analyzer
-- Remove unused dependencies
-- Implement code splitting
-- Lazy load non-critical code
-```bash
-# Analyze bundle
-npx webpack-bundle-analyzer dist/stats.json
-```
-
-### Problem: Images Causing Layout Shifts
-**Symptoms:** High CLS score, content jumping
-**Solution:**
-- Always specify width and height
-- Use aspect-ratio CSS property
-- Reserve space with skeleton loaders
-```css
-img {
-  aspect-ratio: 16 / 9;
-  width: 100%;
-  height: auto;
-}
-```
-
-### Problem: Slow Server Response Time
-**Symptoms:** High TTFB (Time to First Byte)
-**Solution:**
-- Implement server-side caching
-- Use CDN for static assets
-- Optimize database queries
-- Consider static site generation (SSG)
-```javascript
-// Next.js: Static generation
-export async function getStaticProps() {
-  const data = await fetchData();
-  return {
-    props: { data },
-    revalidate: 60 // Regenerate every 60 seconds
-  };
-}
-```
-
-## Performance Checklist
-
-### Images
-- [ ] Convert to modern formats (WebP, AVIF)
-- [ ] Implement responsive images
-- [ ] Add lazy loading
-- [ ] Specify dimensions (width/height)
-- [ ] Compress images (< 200KB each)
-- [ ] Use CDN for delivery
-
-### JavaScript
-- [ ] Bundle size < 200KB (gzipped)
-- [ ] Implement code splitting
-- [ ] Lazy load non-critical code
-- [ ] Remove unused dependencies
-- [ ] Minify and compress
-- [ ] Use async/defer for scripts
-
-### CSS
-- [ ] Inline critical CSS
-- [ ] Defer non-critical CSS
-- [ ] Remove unused CSS
-- [ ] Minify CSS files
-- [ ] Use CSS containment
-
-### Caching
-- [ ] Set cache headers for static assets
-- [ ] Implement service worker
-- [ ] Use CDN caching
-- [ ] Cache API responses
-- [ ] Version static assets
-
-### Core Web Vitals
-- [ ] LCP < 2.5s
-- [ ] FID < 100ms
-- [ ] CLS < 0.1
-- [ ] TTFB < 600ms
-- [ ] TTI < 3.8s
-
-## Performance Tools
-
-### Measurement Tools
-- **Lighthouse** - Comprehensive performance audit
-- **WebPageTest** - Detailed waterfall analysis
-- **Chrome DevTools** - Performance profiling
-- **PageSpeed Insights** - Real user metrics
-- **Web Vitals Extension** - Monitor Core Web Vitals
-
-### Analysis Tools
-- **webpack-bundle-analyzer** - Visualize bundle composition
-- **source-map-explorer** - Analyze bundle size
-- **Bundlephobia** - Check package sizes before installing
-- **ImageOptim** - Image compression tool
-
-### Monitoring Tools
-- **Google Analytics** - Track Core Web Vitals
-- **Sentry** - Performance monitoring
-- **New Relic** - Application performance monitoring
-- **Datadog** - Real user monitoring
-
-## Related Skills
-
-- `@react-best-practices` - React performance patterns
-- `@frontend-dev-guidelines` - Frontend development standards
-- `@systematic-debugging` - Debug performance issues
-- `@senior-architect` - Architecture for performance
-
-## Additional Resources
-
-- [Web.dev Performance](https://web.dev/performance/)
-- [Core Web Vitals](https://web.dev/vitals/)
-- [Lighthouse Documentation](https://developers.google.com/web/tools/lighthouse)
-- [MDN Performance Guide](https://developer.mozilla.org/en-US/docs/Web/Performance)
-- [Next.js Performance](https://nextjs.org/docs/advanced-features/measuring-performance)
-- [Image Optimization Guide](https://web.dev/fast/#optimize-your-images)
-
----
-
-**Pro Tip:** Focus on Core Web Vitals (LCP, FID, CLS) first - they have the biggest impact on user experience and SEO rankings!
+A mode gate, a scope, one detection pass, an audit, a report, an approval. Never skip a gate, never report a symptom as a cause, and check each completion criterion before moving on.
+
+## Step 0 - Mode, before anything else
+
+Nothing comes before this question.
+
+**Audit mode, or optimize mode?**
+
+- **Audit mode** measures, reads the project, proves causes and reports. It **never edits code**: it reports, then asks whether to fix.
+- **Optimize mode** starts with the same audit and the same report, and only after approval applies a fix plan, then re-measures the same cases the same way and reports the delta. There is no optimize without an audit: a fix without a proven cause is a guess.
+
+**Done when**: the user has named one mode.
+
+## Step 1 - Scope, before detection
+
+Ask **one page, or the whole site**, unless the prompt already answers it. A prompt that names a page is one page; "the app", "the site", "everything" is the whole site. When you skip the question, say in one line which scope you took and why.
+
+Scope decides what the script scans and how deep the audit goes:
+
+- **One page**: the page, the layout and providers it renders inside, and the shared chunks that page loads.
+- **Whole site**: every route, the shared shell, the build output, the host configuration and the headers.
+
+Scope is also the main saving: a page audit reads the files that page reaches, and a site audit reads the build report instead of every file.
+
+**Done when**: the scope is written down, with the reason it was not asked when it was not asked.
+
+## Step 2 - Detect, in one pass
+
+Run the script once, from the project root:
+
+`python3 <skill-dir>/scripts/perf_map.py --root . --out .perf/map.json`
+
+It returns compact JSON: the framework and router, the versions it read from the manifest, the pages with their route, file, line count, rendering strategy and flags, the site-level files, the signals it found per file with the case each feeds, and the counts. Do not grep for pages or routes afterwards: the map is the inventory.
+
+Then write one scratch file, `.perf/run.json`, with the map, the scope, the profile the numbers will be measured at, and every threshold you read from the official source in this run (`vitals.md`). Every later step reads that file instead of going back to the code, so each file is read once in the whole run.
+
+**Done when**: the map exists, the scratch file exists, and the profile is named.
+
+## Step 3 - The audit
+
+Read `audit.md` before the first case: it carries the tags, the two-line rule replaced by the five-field rule, the ordering, and the case index. Then read only the domain files the scope reaches.
+
+1. **Prove the largest problem first.** Start from the trace and the build report, not from the case list: find the biggest cost, then walk the cases that explain it.
+2. **Read the code to establish causality.** A measurement says something is slow; the code says why. Where a cause can be proven by reading, read it. Where it needs a measurement, name the measurement and what it would show, then run it.
+3. **Attribute every finding to one case, one location and one piece of evidence.** A case that does not apply is not run, with its tag as the reason.
+4. **Keep the ceilings**: one finding is five short fields, a pass is one line, a not-run case is one line.
+
+**Done when**: every case in scope has a line, every problem has its five fields, and every finding is ordered by impact.
+
+## Step 4 - The report, and the approval
+
+Write the report to the shape in `report.md`. Each finding is five short fields, in this order: Symptom, You will notice, Cause, Location, Evidence. Findings are ordered by impact, then the case list, then the question. Audit mode ends there.
+
+**Done when**: the report is delivered and the question is asked. A yes starts Step 5; anything else closes the audit.
+
+## Step 5 - Optimize, only after approval
+
+Only in optimize mode, only after the user answered the question, and only for the findings they approved.
+
+1. Write the plan: each finding, the file and line, the change, and the measurement that will prove it worked. Present it and **wait for approval** if the change is larger than the fix the report named.
+2. Make the smallest change that removes the cause. No refactor, no renaming, no "while I was there", and nothing the report did not name.
+3. One finding at a time, or one group that shares a cause, so a regression can be attributed.
+4. Never remove an existing feature to make a number smaller.
+
+**Done when**: every approved finding is fixed and every fix has a before and after measurement on the same profile.
+
+## Step 6 - Verify and summarize
+
+- Re-run the same cases the same way, on the same device and throttle, and report the delta in `report.md`'s shape.
+- Open the page and use it: the numbers moving is not the same as the page feeling better.
+- **Ceilings, always**: five short fields per finding, one line per case, one page for the whole report.
+
+**Done when**: every fixed finding has a before and after, every remaining finding is still listed, and nothing was measured two different ways.
+
+## Hard rules
+
+- **The mode gate comes first**, then the scope, then detection. No case, question or file read precedes them.
+- **Audit mode never edits code.** It reports, then asks.
+- **A symptom is not a finding.** Five fields or it is not written: symptom, what the user will notice, cause, location, evidence.
+- **No cause, no finding.** If the evidence does not prove the mechanism, say what would prove it and leave it open.
+- **No version is pinned anywhere**, and no metric threshold is stated that was not read from the official source in this run (`vitals.md`, `versions.md`).
+- **A case that does not apply is not run, never a failure**, and the tag is the reason.
+- **Order by impact**, never by case id.
+- **Costs beyond speed count**: memory that grows, bytes shipped, battery spent, requests that never stop.
+- **One detection pass, one scratch file, one profile.** Nothing is read twice, and nothing is compared across two profiles.
+- **A finding lives in one file**, the others point at it, and a rule that belongs to another skill is linked, not restated.
+
+## References
+
+Open one when its row says so. Costs are approximate.
+
+| File | Read this when | Cost |
+|---|---|---|
+| [audit.md](references/audit.md) | Step 3, before the first case: the tags, the finding shape, the order and the case index | about 1.3k |
+| [report.md](references/report.md) | Step 4 and Step 6: the report, the severity words, the delta | about 0.9k |
+| [vitals.md](references/vitals.md) | any case that touches a metric or a threshold: read the set and the boundaries today | about 1.1k |
+| [versions.md](references/versions.md) | any step that touches a framework, a package, a browser API or a tool | about 0.7k |
+| [network.md](references/network.md) | always: delivery, headers, compression, redirects, resource hints | about 0.8k |
+| [loading.md](references/loading.md) | always: the critical path and what blocks the first paint | about 0.9k |
+| [javascript.md](references/javascript.md) | the project ships JavaScript: bundles, splitting, hydration, long tasks | about 1.1k |
+| [frameworks.md](references/frameworks.md) | the project is Next.js or React: the framework's own decisions | about 1.2k |
+| [data.md](references/data.md) | the page or the render fetches anything: waterfalls, duplicates, polls, bursts | about 1.3k |
+| [runtime.md](references/runtime.md) | always, and after every change: dropped frames, forced layout, re-renders | about 1.1k |
+| [memory.md](references/memory.md) | a long session, a route change, a live screen, or a tab that grows | about 0.8k |
+| [caching.md](references/caching.md) | site scope, a repeat visit, a deploy that some users did not get | about 0.8k |
+| [images.md](references/images.md) | the page shows an image, and always when the largest element is one | about 0.7k |
+| [css-fonts.md](references/css-fonts.md) | always: render-blocking CSS, unused CSS, font loading and subsetting | about 0.7k |
+| [third-party.md](references/third-party.md) | the page loads a script from another domain | about 0.7k |
+| [mobile.md](references/mobile.md) | always: the phone is the target, and the profile is the evidence | about 0.5k |
+| [build.md](references/build.md) | site scope, or the first audit: what the build ships and what the host does | about 0.8k |
+| [devtools.md](references/devtools.md) | always: the panels that prove the other cases, and what to record | about 0.7k |
+
+All eighteen are about 16k tokens. A typical audit loads SKILL.md, `audit.md`, `vitals.md`, `data.md`, `runtime.md` and `report.md`, about 8k tokens. The domain files are added only when the scope reaches them, and `versions.md` only when a version or an API is named.

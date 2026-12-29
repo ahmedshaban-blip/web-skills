@@ -1,0 +1,77 @@
+name: web-performance-optimization
+
+# The skill is guidance plus one detection script, so its tests check the things
+# that break a reader or an audit: frontmatter, links that point at files that
+# exist, the routing costs it states, a file that outgrew the house limit, the
+# case catalogue and the coverage floor it promises, the report shape, the step
+# order, and the script's own behaviour on real directories.
+
+on:
+  push:
+    paths:
+      - "web-performance-optimization/**"
+      - ".github/workflows/web-performance-optimization-ci.yml"
+  pull_request:
+    paths:
+      - "web-performance-optimization/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: py${{ matrix.python }}
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: frontmatter, links, costs, catalogue, report, script
+        working-directory: web-performance-optimization
+        run: python3 -m unittest discover -s tests -v
+
+  proof:
+    name: the detection pass finds the surface
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: A Next.js app maps its routes, its strategies and its signals
+        working-directory: web-performance-optimization
+        run: |
+          python3 - <<'PROOF'
+          import json, pathlib, subprocess, sys, tempfile
+          root = pathlib.Path(tempfile.mkdtemp())
+          (root / "app").mkdir()
+          (root / "components").mkdir()
+          (root / "package.json").write_text('{"dependencies": {"next": "15.1.0", "react": "19.0.0"}}')
+          (root / "app" / "page.tsx").write_text('"use client";\nexport default function P() { return null }\n')
+          (root / "app" / "blog" / "page.tsx").parent.mkdir()
+          (root / "app" / "blog" / "page.tsx").write_text("export default function B() { return null }\n")
+          (root / "components" / "Timer.tsx").write_text(
+              'import { useEffect } from "react";\n'
+              "export function Timer() {\n  useEffect(() => { setInterval(() => {}, 1000) }, [])\n"
+              "  return <img src=\"/a.jpg\" />\n}\n")
+          out = subprocess.run([sys.executable, "scripts/perf_map.py", "--root", str(root)],
+                               capture_output=True, text=True, check=True)
+          data = json.loads(out.stdout)
+          assert data["framework"] == "next", data
+          assert sorted(p["route"] for p in data["pages"]) == ["/", "/blog"], data
+          assert data["pages"][0]["strategy"] in {"client", "server"}, data
+          cases = {s["case"] for s in data["signals"]}
+          assert {"M2", "I3", "I4"} <= cases, cases
+          print("detection pass ok")
+          PROOF
+      - name: An empty directory is an answer, not a crash
+        working-directory: web-performance-optimization
+        run: |
+          empty=$(mktemp -d)
+          python3 scripts/perf_map.py --root "$empty" | grep -q '"pages": \[\]'
