@@ -1,6 +1,6 @@
 ---
 name: web-performance-optimization
-description: "Audit or optimize the performance of a web app, and prove every cause. Use when a page or a site is slow, janky, heavy or expensive to load, or when the user asks for a performance audit, Core Web Vitals work, a smaller bundle, fewer or faster requests, a memory or frame rate investigation, or a fix plan: React.js, Next.js or plain HTML/CSS/JS. It opens with a mode gate (audit, or optimize after an audit), then a scope (one page, or the whole site), then one detection pass that returns compact JSON. The audit is a catalogue of cases by domain, each tagged page-level or site-level and by framework, each saying how to detect it and what proves the cause; a case that does not apply is reported as not run, never as a failure. Every finding carries five fields: symptom, what the user will notice, the cause, the location, and the evidence. Audit mode never edits code: it reports, orders by impact, and asks. No version is pinned and no metric threshold is stated unless it was read from the official source that day."
+description: "Audit or optimize the performance of a web app, and prove every cause. Use when a page or a site is slow, janky, heavy or expensive to load, or when the user asks for a performance audit, Core Web Vitals work, a smaller bundle, fewer or faster requests, a memory or frame rate investigation, or a fix plan: React.js, Next.js or plain HTML/CSS/JS. It opens with a mode gate (audit, or optimize after an audit), then a scope (one page, or the whole site), then one detection pass that returns compact JSON. The audit is a catalogue of cases by domain, each tagged page-level or site-level and by framework, each saying how to detect it and what proves the cause; a case that does not apply is reported as not run, never as a failure. The report leads with a verdict and three findings of three plain lines, then an appendix. Audit mode never edits code: it reports, orders by impact, and asks. No version is pinned and no metric threshold is stated unless it was read from the official source that day."
 ---
 
 # Web Performance Optimization
@@ -56,7 +56,7 @@ Read `audit.md` before the first case: it carries the tags, the two-line rule re
 
 ## Step 4 - The report, and the approval
 
-Write the report to the shape in `report.md`. Each finding is five short fields, in this order: Symptom, You will notice, Cause, Location, Evidence. Findings are ordered by impact, then the case list, then the question. Audit mode ends there.
+Write the report to the two layers in `report.md`. Layer one is what the person reads: one sentence of verdict, then at most three findings of three short lines each, the moment they feel, why it happens and the fix, all in the language the conversation is in and with no field names on the page. Layer two is the appendix: every finding with its five data points in this order, Symptom, You will notice, Cause, Location, Evidence, then one line per case, then the counts. Findings are ordered by impact, and the question closes layer one. Audit mode ends there.
 
 **Done when**: the report is delivered and the question is asked. A yes starts Step 5; anything else closes the audit.
 
@@ -75,7 +75,7 @@ Only in optimize mode, only after the user answered the question, and only for t
 
 - Re-run the same cases the same way, on the same device and throttle, and report the delta in `report.md`'s shape.
 - Open the page and use it: the numbers moving is not the same as the page feeling better.
-- **Ceilings, always**: five short fields per finding, one line per case, one page for the whole report.
+- **Ceilings, always**: three findings of three lines in layer one, five data points per finding in the appendix, one line per case, and layer one on one page.
 
 **Done when**: every fixed finding has a before and after, every remaining finding is still listed, and nothing was measured two different ways.
 
@@ -83,7 +83,8 @@ Only in optimize mode, only after the user answered the question, and only for t
 
 - **The mode gate comes first**, then the scope, then detection. No case, question or file read precedes them.
 - **Audit mode never edits code.** It reports, then asks.
-- **A symptom is not a finding.** Five fields or it is not written: symptom, what the user will notice, cause, location, evidence.
+- **A symptom is not a finding.** Five fields or it is not written: symptom, what the user will notice, cause, location, evidence. Those five are the appendix record; the three lines the person reads are written from them.
+- **The report speaks the person's language**, and carries none of this file's field names when that language is not English.
 - **No cause, no finding.** If the evidence does not prove the mechanism, say what would prove it and leave it open.
 - **No version is pinned anywhere**, and no metric threshold is stated that was not read from the official source in this run (`vitals.md`, `versions.md`).
 - **A case that does not apply is not run, never a failure**, and the tag is the reason.
@@ -98,8 +99,8 @@ Open one when its row says so. Costs are approximate.
 
 | File | Read this when | Cost |
 |---|---|---|
-| [audit.md](references/audit.md) | Step 3, before the first case: the tags, the finding shape, the order and the case index | about 1.3k |
-| [report.md](references/report.md) | Step 4 and Step 6: the report, the severity words, the delta | about 0.9k |
+| [audit.md](references/audit.md) | Step 3, before the first case: the tags, the finding shape, the order and the case index | about 1.4k |
+| [report.md](references/report.md) | Step 4 and Step 6: the report, the severity words, the delta | about 1.5k |
 | [vitals.md](references/vitals.md) | any case that touches a metric or a threshold: read the set and the boundaries today | about 1.1k |
 | [versions.md](references/versions.md) | any step that touches a framework, a package, a browser API or a tool | about 0.7k |
 | [network.md](references/network.md) | always: delivery, headers, compression, redirects, resource hints | about 0.8k |
@@ -117,4 +118,4 @@ Open one when its row says so. Costs are approximate.
 | [build.md](references/build.md) | site scope, or the first audit: what the build ships and what the host does | about 0.8k |
 | [devtools.md](references/devtools.md) | always: the panels that prove the other cases, and what to record | about 0.7k |
 
-All eighteen are about 16k tokens. A typical audit loads SKILL.md, `audit.md`, `vitals.md`, `data.md`, `runtime.md` and `report.md`, about 8k tokens. The domain files are added only when the scope reaches them, and `versions.md` only when a version or an API is named.
+All eighteen are about 16.7k tokens. A typical audit loads SKILL.md, `audit.md`, `vitals.md`, `data.md`, `runtime.md` and `report.md`, about 8.8k tokens. The domain files are added only when the scope reaches them, and `versions.md` only when a version or an API is named.
