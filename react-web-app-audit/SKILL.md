@@ -4,6 +4,7 @@ description: Audits React web apps for correctness, security, accessibility, per
 ---
 
 # React Web App Audit
+Before work, read [lessons.md](lessons.md). It is append-only, and the rules for adding to it are in [LESSONS.md](../LESSONS.md).
 
 Perform an evidence-based, read-only audit of a React web application. Inspect the repository, run safe local checks when available, and report concrete findings with file and line evidence. Keep verified defects separate from risks that require manual or runtime verification.
 

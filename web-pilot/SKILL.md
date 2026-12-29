@@ -4,6 +4,7 @@ description: Drive a running web app (React, Next.js or plain HTML/CSS/JS) from 
 ---
 
 # web-pilot
+Before work, read [lessons.md](lessons.md). It is append-only, and the rules for adding to it are in [LESSONS.md](../LESSONS.md).
 
 `wp` drives a page that is already running in a browser it controls, and prints
 the minimum an agent needs: the page as numbered lines, then only what changed

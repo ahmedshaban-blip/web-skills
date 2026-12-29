@@ -4,6 +4,7 @@ description: Improve one web page or UI flow in reversible rounds using Playwrig
 ---
 
 # Web UI hillclimb
+Before work, read [lessons.md](lessons.md). It is append-only, and the rules for adding to it are in [LESSONS.md](../LESSONS.md).
 
 A framework-agnostic loop for any browser-served frontend stack (React.js, Next.js, Vue, Svelte, Astro, Angular, HTML/CSS/JS):
 

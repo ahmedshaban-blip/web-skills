@@ -4,6 +4,7 @@ description: Design and build distinctive, professional web screens with deliber
 ---
 
 # Web screen design with motion
+Before work, read [lessons.md](lessons.md). It is append-only, and the rules for adding to it are in [LESSONS.md](../LESSONS.md).
 
 A working method for building web UI that looks designed by a person, not generated, and moves with intent. It covers React, Next.js and plain HTML/CSS/JS, and it never assumes a framework: the project's stack decides the tool.
 
