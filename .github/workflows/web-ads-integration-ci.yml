@@ -60,7 +60,7 @@ jobs:
           data = json.loads(out.stdout)
           assert data["framework"] == "next", data
           assert sorted(p["route"] for p in data["pages"]) == ["/", "/blog"], data
-          assert data["pages"][1]["kind"] == "feed", data
+          assert [p for p in data["pages"] if p["route"] == "/blog"][0]["kind"] == "feed", data
           print("page map ok")
           PY
       - name: A plain site with no pages is not a crash
