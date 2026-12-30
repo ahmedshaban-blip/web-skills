@@ -31,6 +31,7 @@ A page already in the project is never designed again as if it were new.
 
 | Step | Role | Decides | Rules |
 |---|---|---|---|
+| 0 | Understanding | the product, the domain, the users, the job, the identity and the reference, written once | [understanding.md](references/understanding.md) |
 | 1 | Design Lead | the concept in one line, and the signature element | [team.md](references/team.md) |
 | 2 | UX / IA | the job, the steps, the hierarchy, what is not on this page | [team.md](references/team.md), [standards.md](references/standards.md) |
 | 3 | UI | type scale, semantic colour, 4/8 spacing, radii, components | [standards.md](references/standards.md), [anti-slop.md](references/anti-slop.md) |
@@ -52,6 +53,20 @@ Ask them together, in one message, so the user answers once.
 5. **Gate 4 - editing a design that exists.** Name what would change in the tokens or the design system, let the user approve or keep the current design, and keep the skeleton in sync with the page's elements in the same change. All five council members review the edit too, and the skeleton sync is a blocking item for the UX Critic and the Frontend Auditor.
 
 Detail, defaults and the commands: [gates.md](references/gates.md).
+
+## Understanding first, then the audit
+
+Step 0 comes before any evaluation or any design: one scan, and a brief file at `.agent/design/<page>.md` carrying the product type, the domain, the users, the job, the identity and the reference. Every later stage reads that file instead of re-scanning the project. The audit refuses to run without it: [understanding.md](references/understanding.md).
+
+When a page is evaluated rather than built, the audit layer runs in ten stages and ends in one JSON report:
+
+```sh
+node scripts/audit.mjs --brief .agent/design/<page>.md --src src \
+  --tailwind tailwind.config.js --tokens tokens.json \
+  --url http://localhost:3000/<page> --out .audit/report.json --prev .audit/last.json
+```
+
+It prints at most 20 lines, and that summary is what you read; a screenshot is opened only when a finding needs eyes on it. Every finding carries `file:line`, a measured value or a screenshot crop, and a finding with none of the three does not count. Playwright and axe are optional: a check that could not run is reported as skipped with its reason, never as passed. The stages, the report schema and the token budget: [audit.md](references/audit.md), [evidence.md](references/evidence.md), [matrix.md](references/matrix.md), [tokens-audit.md](references/tokens-audit.md).
 
 ## The fourteen standards
 
@@ -97,6 +112,14 @@ When the council has passed, offer `web-hillclimb` as an optional last stage: Pl
 | `references/performance.md` | What to check here, and when to hand the page to web-performance-optimization |
 | `references/council.md` | The five members, what each fails on, the rounds and the escalation |
 | `references/hillclimb.md` | The optional hillclimb after the council: the ask, the criteria, the revert rule |
+| `references/understanding.md` | Step 0: the one scan and the brief file every later stage reads |
+| `references/audit.md` | The audit layer: the ten stages, the commands, the report, the degradation rules |
+| `references/evidence.md` | The evidence rule, the two labels, the confidence, the estimate, the calibration fixtures |
+| `references/matrix.md` | The render matrix, the DOM checks, the state matrix, the performance budget, the RTL pass |
+| `references/tokens-audit.md` | The Tailwind adapter and the token file audit |
+| `scripts/audit.mjs` | The runner: source scan, token audit, render matrix, one JSON report and a short summary |
+| `scripts/lib/` | The pieces: `slop`, `tailwind`, `tokens`, `geometry`, `render`, `report` |
+| `tests/fixtures/` | The three calibration pages: `slop`, `clean`, `borderline` |
 | `tests/` | The suite: this skill's structure, its routing, and the rules it exists for |
 
 ## Gotchas
@@ -110,5 +133,7 @@ When the council has passed, offer `web-hillclimb` as an optional last stage: Pl
 * Motion is not described in words here. It goes to `web-motion-design`, which draws it as a page before any code, and the numbers on that page are the numbers that ship.
 
 * A performance claim without a measurement is labelled suspected, never stated as fact. [performance.md](references/performance.md) says which claims this skill may make and which belong to `web-performance-optimization`.
+
+* A check that could not run is reported as skipped, with its reason, and never as passed. The same holds for a finding with no evidence: it does not count toward a grade.
 
 * Never sacrifice scrollability, contrast, keyboard access or touch-target size for visual flair, and check the page at 200% zoom before calling it done.

@@ -50,7 +50,7 @@ These are the positive condition, and they matter more than the bans:
 
 ## How to prevent it
 
-Three checks, in this order. Each finding is labelled, and a finding is never softened by calling it a preference.
+Three checks, in this order. Each finding is labelled, and a finding is never softened by calling it a preference. The automated scan produces tells only: the Design Critic judges them against the brief in [understanding.md](understanding.md), and a page with no written concept fails whatever the scan says.
 
 **1. Automated scan of the code.** One pass over the files the page touches, looking for the known colours, a repeated radius, gradients, the default font, and the banned patterns above. It reports `file:line`, not a paragraph.
 

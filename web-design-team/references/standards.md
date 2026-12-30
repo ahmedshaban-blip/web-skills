@@ -84,6 +84,6 @@ Long text, a missing image, a very narrow and a very wide viewport, one item and
 
 ## 14. Verification
 
-A component test for the states, a screenshot at real size, and three screenshots delivered with the work: default, an edge case, and the loading state. Typecheck and lint clean.
+A component test for the states, the audit report (`.audit/report.json`) with its findings and their evidence, and the screenshots the render matrix produced. Typecheck and lint clean.
 
-**Pass:** typecheck and lint clean, tests green, three screenshots attached.
+**Pass:** typecheck and lint clean, tests green, and the audit report attached with every finding carrying its evidence.

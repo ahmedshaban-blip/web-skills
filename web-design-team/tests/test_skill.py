@@ -290,6 +290,65 @@ class CopyRuleTest(unittest.TestCase):
         self.assertIn("## Copy, when there is copy", skill)
         self.assertIn("skips this section", skill)
 
+class AuditLayerTest(unittest.TestCase):
+    """The audit layer: step 0, the ten stages, the evidence rule, the matrices,
+    the token audit, the report, and the fixtures that calibrate it."""
+
+    def test_step_zero_is_stated_and_runs_first(self):
+        skill = read(SKILL)
+        self.assertIn("| 0 | Understanding |", skill)
+        self.assertIn("Understanding first, then the audit", skill)
+        page = read(REF_DIR / "understanding.md")
+        for field in ("Product type", "Domain", "Users", "Job", "Identity", "Reference", "Concept"):
+            self.assertIn("**%s:**" % field, page, field)
+        self.assertIn("exits 2", page)
+
+    def test_the_ten_stages_are_defined(self):
+        page = read(REF_DIR / "audit.md")
+        for n in range(1, 11):
+            self.assertIn("## %d. " % n, page)
+        self.assertIn("node scripts/audit.mjs", page)
+        self.assertIn("web-design-audit/1", page)
+
+    def test_the_evidence_rule_and_the_labels(self):
+        page = read(REF_DIR / "evidence.md")
+        self.assertIn("No evidence, no grade", page)
+        self.assertIn("measured", page)
+        self.assertIn("judged", page)
+        self.assertIn("estimated", page)
+        self.assertIn("findingsWithoutEvidence", page)
+
+    def test_the_render_and_state_matrices(self):
+        page = read(REF_DIR / "matrix.md")
+        for needle in ("360, 768, 1440", "light, dark", "en, ar", "loading", "empty", "error",
+                       "long text", "offline", "RTL", "LCP", "CLS", "INP", "long tasks",
+                       "Horizontal scroll", "Spacing histogram"):
+            self.assertIn(needle, page, needle)
+
+    def test_the_token_audit_and_the_tailwind_adapter(self):
+        page = read(REF_DIR / "tokens-audit.md")
+        for needle in ("off-scale", "arbitrary", "pairs", "Duplicate values", "Orphans",
+                       "Missing roles"):
+            self.assertIn(needle, page, needle)
+
+    def test_the_scripts_and_fixtures_exist(self):
+        for name in ("audit.mjs", "lib/slop.mjs", "lib/tailwind.mjs", "lib/tokens.mjs",
+                     "lib/geometry.mjs", "lib/render.mjs", "lib/report.mjs"):
+            self.assertTrue((SKILL_DIR / "scripts" / name).exists(), name)
+        for fixture in ("slop", "clean", "borderline"):
+            base = SKILL_DIR / "tests" / "fixtures" / fixture
+            for name in ("index.html", "styles.css", "brief.md"):
+                self.assertTrue((base / name).exists(), "%s/%s" % (fixture, name))
+
+    def test_the_schema_is_the_one_the_runner_writes(self):
+        self.assertIn("web-design-audit/1", read(SKILL_DIR / "scripts" / "lib" / "report.mjs"))
+
+    def test_a_skipped_check_is_never_a_pass(self):
+        text = read(SKILL) + read(REF_DIR / "audit.md")
+        self.assertIn("never as passed", text)
+        self.assertIn("skipped", text)
+        self.assertIn("playwright is not installed", read(REF_DIR / "audit.md"))
+
 
 if __name__ == "__main__":
     unittest.main()

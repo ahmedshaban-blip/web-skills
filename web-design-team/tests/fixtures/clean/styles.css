@@ -1,0 +1,22 @@
+:root {
+  --color-surface: #fbf8f3;
+  --color-text: #1c1a17;
+  --color-muted: #5d574e;
+  --color-accent: #1f5e4a;
+  --color-rule: #ddd5c7;
+  --space-2: 8px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --radius-card: 8px;
+  --font-body: "Iowan Old Style", Georgia, serif;
+}
+body { margin: 0; background: var(--color-surface); color: var(--color-text); font-family: var(--font-body); }
+.masthead { padding: var(--space-6); border-bottom: 1px solid var(--color-rule); }
+.service { color: var(--color-muted); font-size: 14px; margin: 0 0 var(--space-2); }
+h1 { font-size: 28px; margin: 0; }
+.board { padding: var(--space-6); display: grid; gap: var(--space-4); }
+.row { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-4); padding: var(--space-4); border: 1px solid var(--color-rule); border-radius: var(--radius-card); }
+.row h2 { font-size: 18px; margin: 0; }
+.time { font-size: 22px; color: var(--color-accent); margin: 0; }
+.note { grid-column: 1 / -1; color: var(--color-muted); margin: 0; }
+.foot { padding: var(--space-6); border-top: 1px solid var(--color-rule); color: var(--color-muted); }

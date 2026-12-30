@@ -37,7 +37,8 @@ The final signature. If it refuses, it comes back with **one specific item** to 
 ## Rules of the council
 
 - Each member answers its own question and nothing else. The Design Critic does not rule on semantics, the Frontend Auditor does not rule on taste.
-- A fail names one reason and the fix, with `file:line` where the finding is in the code.
+- A fail names one reason and the fix, with `file:line` where the finding is in the code. A finding with no evidence (a `file:line`, a measured value or a screenshot crop) does not count.
+- A missing state is an automatic finding, not an opinion: the state matrix in [matrix.md](matrix.md) says which six are required.
 - A rejection returns to the role that owns the item, not to the start of the pipeline. One item, one pass, then back to the council.
 - The five verdicts are written into `.agent/design/<page>.md` and reported to the user with the work, so the review is visible rather than claimed.
 
