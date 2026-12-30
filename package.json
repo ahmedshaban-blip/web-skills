@@ -1,0 +1,20 @@
+{
+  "name": "web-skills",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent skills for web work, and the installer that puts them in the agents on this machine.",
+  "license": "UNLICENSED",
+  "bin": {
+    "web-skills": "tools/install-skills/install-skills.mjs"
+  },
+  "files": [
+    "tools/install-skills/",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tools/install-skills/test/*.test.mjs tools/validate-lessons.test.mjs"
+  }
+}
