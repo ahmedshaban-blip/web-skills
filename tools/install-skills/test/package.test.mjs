@@ -4,8 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { main, packageRepository } from '../src/cli.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -37,4 +39,34 @@ test('the README carries the three entry points, and each matches the code', () 
   assert.match(readme, /node \.\\tools\\install-skills\\install-skills\.mjs/, 'no Windows example');
   assert.match(readme, /lessons\.local\.md/, 'the README must say what happens to local lessons');
   assert.match(readme, /relative to the working directory/, 'the README must explain the local failure');
+});
+
+test('the package names its own repository, and the installer can read it', () => {
+  assert.ok(PKG.repository, 'package.json has no repository field');
+  const spec = packageRepository(path.join(ROOT, 'package.json'));
+  assert.match(spec, /^[\w.-]+\/[\w.-]+$/, 'the repository does not resolve to owner/repo: ' + spec);
+  assert.match(PKG.repository.url, /github\.com/);
+});
+
+test('with no argument the bin installs the repository it came from', () => {
+  const spec = packageRepository(path.join(ROOT, 'package.json'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'noarg-'));
+  const cached = path.join(tmp, 'cache', 'install-skills', spec.replace('/', '__'));
+  fs.mkdirSync(path.join(cached, '.git'), { recursive: true });
+  fs.mkdirSync(path.join(cached, 'demo-skill'), { recursive: true });
+  fs.writeFileSync(path.join(cached, 'demo-skill', 'SKILL.md'), '# demo\n');
+  const out = execFileSync(process.execPath, [path.join(ROOT, BIN), '--list'], {
+    encoding: 'utf8',
+    env: { ...process.env, XDG_CACHE_HOME: path.join(tmp, 'cache'), HOME: path.join(tmp, 'home') },
+  });
+  assert.match(out, new RegExp('no target given: using the repository this package came from, ' + spec.replace('/', '\\/')));
+  assert.match(out, /demo-skill/);
+});
+
+test('without a repository field the usage error stays, and says why', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'norepo-'));
+  const pkgPath = path.join(tmp, 'package.json');
+  fs.writeFileSync(pkgPath, JSON.stringify({ name: 'x', version: '0.0.0' }));
+  assert.equal(packageRepository(pkgPath), null);
+  await assert.rejects(() => main([], { packageFile: pkgPath }), /no repository field to fall back to/);
 });
