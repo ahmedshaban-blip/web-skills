@@ -380,6 +380,40 @@ class CaptureTest(unittest.TestCase):
         self.assertIn("| 7 | Capture |", skill)
         self.assertIn("| 8 | Council |", skill)
 
+class RecaptureTest(unittest.TestCase):
+    """A fix is re-captured before it can pass, scoped, on the same route."""
+
+    def test_the_council_does_not_edit(self):
+        council = read(REF_DIR / "council.md")
+        self.assertIn("The council does not edit", council)
+        self.assertIn("the role that owns the fix", council)
+
+    def test_a_visual_fail_needs_a_crop(self):
+        council = read(REF_DIR / "council.md")
+        self.assertIn("A visual fail carries a screenshot crop", council)
+        self.assertIn("A visual fail with no crop is not a fail", council)
+
+    def test_the_recapture_is_scoped_and_on_the_same_route(self):
+        text = read(REF_DIR / "council.md") + read(REF_DIR / "capture.md")
+        self.assertIn("scoped to the cells the change touched", text)
+        self.assertIn("same route", text)
+        self.assertIn("not the whole matrix", text)
+
+    def test_a_global_token_widens_it(self):
+        text = read(REF_DIR / "council.md") + read(REF_DIR / "capture.md")
+        self.assertIn("global token", text)
+        self.assertIn("widens to every cell that uses that token", text)
+
+    def test_no_visual_pass_without_a_post_fix_capture(self):
+        text = read(REF_DIR / "council.md") + read(SKILL)
+        self.assertIn("No pass on a visual item without a post-fix capture", text)
+
+    def test_the_same_member_reviews_and_the_rounds_are_capped(self):
+        council = read(REF_DIR / "council.md")
+        self.assertIn("The same member who failed the item re-reviews that item", council)
+        self.assertIn("Two rounds per item", council)
+        self.assertIn("escalates to the user", council)
+
 
 if __name__ == "__main__":
     unittest.main()

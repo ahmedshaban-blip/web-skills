@@ -36,6 +36,10 @@ Three viewports, two themes, two locales: 360, 768 and 1440, light and dark, en 
 - The images from the matrix, the audit summary, and the list of cells that are missing.
 - Nothing else. The council does not vote on a description of the page.
 
+## Re-capture after a fix
+
+When a member fails an item, the fix is followed by another capture before that item can pass. It is scoped, not the whole matrix: only the cells the change touched, on the same route as the first capture. If the fix moved a global token, every cell that uses that token is re-captured, and the verdict says so. The rules, including the two-round cap, are in [council.md](council.md).
+
 ## No capture, no council
 
 If the capture stage did not run, the council does not sit, and that is said plainly rather than worked around. Capture is mandatory; the climb stays optional.
