@@ -4,6 +4,10 @@
   "private": true,
   "description": "Agent skills for web work, and the installer that puts them in the agents on this machine.",
   "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ahmedshaban-blip/web-skills.git"
+  },
   "bin": {
     "web-skills": "tools/install-skills/install-skills.mjs"
   },

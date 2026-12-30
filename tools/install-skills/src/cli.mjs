@@ -1,4 +1,5 @@
 // The command line: arguments in, table out, install, verify, report.
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { detectAgents } from './agents.mjs';
@@ -37,6 +38,22 @@ export function parseArgs(argv) {
   return options;
 }
 
+// `npx github:owner/repo` with no argument should install the repository it came
+// from, not print a usage error. The package's own `repository` field is the
+// answer, and when it is missing the usage error stays, with the reason.
+export function packageRepository(pkgPath) {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    const raw = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository && pkg.repository.url;
+    if (!raw) return null;
+    const cleaned = String(raw).trim().replace(/^git\+/, '').replace(/\.git$/, '');
+    const match = /github\.com[/:]([\w.-]+)\/([\w.-]+)$/.exec(cleaned);
+    return match ? `${match[1]}/${match[2]}` : null;
+  } catch {
+    return null;
+  }
+}
+
 // "1,3" picks the first and third row; "a" or "all" picks everything; an
 // empty answer picks nothing. Unknown numbers are an error, not a guess.
 export function parseSelection(answer, count) {
@@ -63,13 +80,21 @@ function printTable(rows) {
   }
 }
 
-export async function main(argv, { home = os.homedir(), ask = null } = {}) {
+export async function main(argv, { home = os.homedir(), ask = null, packageFile = new URL('../../../package.json', import.meta.url) } = {}) {
   const options = parseArgs(argv);
   if (options.help) {
     console.log(helpText());
     return 0;
   }
-  if (!options.target) throw new Error('usage: node install-skills.mjs <owner/repo | local path> [--list] [--agents a,b] [--all] [--copy] [--yes]');
+  if (!options.target) {
+    const fallback = packageRepository(packageFile);
+    if (!fallback) {
+      throw new Error('usage: node install-skills.mjs <owner/repo | local path> [--list] [--agents a,b] [--all] [--copy] [--yes]'
+        + ' (no target given, and this package has no repository field to fall back to)');
+    }
+    options.target = fallback;
+    console.log(`no target given: using the repository this package came from, ${fallback}`);
+  }
 
   const repo = resolveRepo(options.target);
   const skills = listSkills(repo.root);
