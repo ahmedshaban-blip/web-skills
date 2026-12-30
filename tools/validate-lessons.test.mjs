@@ -70,11 +70,86 @@ test('the cap is enforced on entry lines', () => {
   assert.match(errors[0], new RegExp(`cap is ${CAP_LINES}`));
 });
 
-test('a long SKILL.md is a warning, and an error under --strict', () => {
+test('a long SKILL.md is a notice, never a failure, and never a warning', () => {
   const long = `# Demo\n\n${POINTER}\n\n${'line\n'.repeat(200)}`;
-  const { errors, warnings } = validateRepo(repo({ skillText: long }));
+  const { errors, warnings, notices } = validateRepo(repo({ skillText: long }), { checkRemovedRules: false });
   assert.deepEqual(errors, []);
-  assert.match(warnings[0], /over the 150-line cap/);
+  assert.deepEqual(warnings, [], '--strict must not fail on length either');
+  assert.match(notices[0], /Skills carry no line cap/);
+  assert.match(notices[0], /promoting detail into references/);
+});
+
+function declaredRepo({ previous, current, declaration }) {
+  const root = repo({ skillText: current });
+  if (declaration !== undefined) {
+    fs.writeFileSync(path.join(root, 'REMOVED-RULES.md'), [
+      '# Removed skill rules',
+      '',
+      '| Skill | Rule that left | Where it went | Why | Date |',
+      '| --- | --- | --- | --- | --- |',
+      declaration,
+      '',
+    ].join('\n'));
+  }
+  const showFile = () => previous;
+  const result = validateRepo(root, { base: 'base', showFile });
+  return result;
+}
+
+const OLD_RULE = '* Never ship a screen without a written concept line.';
+const CURRENT_WITH_RULE = `# Demo\n\n${POINTER}\n\n* Never ship a screen without a written concept line.\n`;
+
+test('a rule that disappeared with no declaration fails, naming the skill and the line', () => {
+  const { errors } = declaredRepo({ previous: `# Demo\n\n${OLD_RULE}\n`, current: `# Demo\n\n${POINTER}\n\n* Something else entirely here.\n` });
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /demo\/SKILL\.md: the rule on line 3 of base is gone/);
+  assert.match(errors[0], /REMOVED-RULES\.md/);
+});
+
+test('a declared removal passes, and names where the rule went', () => {
+  const { errors } = declaredRepo({
+    previous: `# Demo\n\n${OLD_RULE}\n`,
+    current: `# Demo\n\n${POINTER}\n\n* Something else entirely here.\n`,
+    declaration: '| `demo` | Never ship a screen without a written concept line | `references/standards.md` | moved for length | 2026-12-30 |',
+  });
+  assert.deepEqual(errors, []);
+});
+
+test('a reworded rule is recognised without a declaration', () => {
+  const current = `# Demo\n\n${POINTER}\n\n* Never ship a screen before its concept line is written.\n`;
+  const { errors } = declaredRepo({ previous: `# Demo\n\n${OLD_RULE}\n`, current });
+  assert.deepEqual(errors, []);
+});
+
+test('a declared reword must actually land in the file', () => {
+  const good = declaredRepo({
+    previous: `# Demo\n\n${OLD_RULE}\n`,
+    current: `# Demo\n\n${POINTER}\n\n* Every screen needs its concept line written first.\n`,
+    declaration: '| `demo` | Never ship a screen without a written concept line | reworded: old wording -> every screen needs its concept line written first | reworded for the house voice | 2026-12-30 |',
+  });
+  assert.deepEqual(good.errors, []);
+
+  const bad = declaredRepo({
+    previous: `# Demo\n\n${OLD_RULE}\n`,
+    current: `# Demo\n\n${POINTER}\n\n* Something else entirely here.\n`,
+    declaration: '| `demo` | Never ship a screen without a written concept line | reworded: old wording -> a wording that never appears in the file | reworded for the house voice | 2026-12-30 |',
+  });
+  assert.equal(bad.errors.length, 1);
+  assert.match(bad.errors[0], /declared reworded .* but the new wording is not in the file/);
+});
+
+test('without a base ref the removal check says it was skipped, and fails nothing', () => {
+  const { errors, skipped } = validateRepo(repo(), {});
+  assert.deepEqual(errors, []);
+  assert.match(skipped.join(' '), /no base ref given/);
+});
+
+test('a table row is a rule too, and its removal is caught', () => {
+  const previous = '# Demo\n\n| Step | Does |\n|---|---|\n| 1 | Capture before the council |\n';
+  const current = `# Demo\n\n${POINTER}\n\n| Step | Does |\n|---|---|\n| 1 | Write the screen |\n`;
+  const { errors } = declaredRepo({ previous, current });
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /Capture before the council/);
 });
 
 test('a repository with no skills is an error, not a pass', () => {

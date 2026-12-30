@@ -15,7 +15,6 @@ REF_DIR = SKILL_DIR / "references"
 REFERENCES = sorted(REF_DIR.glob("*.md"))
 MANIFEST = SKILL_DIR / "agents" / "openai.yaml"
 MARKDOWN = [SKILL] + REFERENCES
-MAX_LINES = 150
 BANNED = ["delve", "leverage", "seamless", "robust", "comprehensive", "holistic",
           "streamline", "empower", "utilize", "groundbreaking", "underscore", "craft",
           "elevate", "showcase", "foster", "intricate", "profound", "boasts", "renowned",
@@ -97,13 +96,6 @@ class RoutingTest(unittest.TestCase):
 
 
 class HouseRulesTest(unittest.TestCase):
-    def test_no_file_over_the_limit(self):
-        for page in SKILL_DIR.rglob("*"):
-            if page.is_file() and page.suffix in {".md", ".py", ".yaml", ".yml", ".js", ".jsx",
-                                                  ".tsx", ".html"}:
-                self.assertLessEqual(len(read(page).splitlines()), MAX_LINES,
-                                     "%s is over the limit" % page.name)
-
     def test_no_size_or_time_number_stated_as_advice(self):
         for page in MARKDOWN:
             for line in read(page).splitlines():

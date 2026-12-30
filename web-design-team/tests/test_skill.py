@@ -12,7 +12,6 @@ SKILL = SKILL_DIR / "SKILL.md"
 REF_DIR = SKILL_DIR / "references"
 REFERENCES = sorted(REF_DIR.glob("*.md"))
 MARKDOWN = [SKILL] + REFERENCES
-MAX_LINES = 150
 POINTER = ("Before work, read [lessons.md](lessons.md), and `lessons.local.md` if it exists. "
            "Write every new lesson to `lessons.local.md`; the rules are in [LESSONS.md](../LESSONS.md).")
 BANNED = [
@@ -56,13 +55,6 @@ class FrontmatterTest(unittest.TestCase):
 
 
 class SizeTest(unittest.TestCase):
-    def test_every_hand_written_page_is_under_the_cap(self):
-        for page in MARKDOWN:
-            count = len(read(page).splitlines())
-            self.assertLessEqual(count, MAX_LINES, "%s is %d lines" % (page.name, count))
-
-
-class LessonPointerTest(unittest.TestCase):
     def test_pointer_is_line_seven_and_appears_once(self):
         lines = read(SKILL).splitlines()
         self.assertEqual(lines[6], POINTER)
