@@ -22,6 +22,8 @@ Ten stages, in this order. The heavy work is local; the model reads the summary,
 
 ## 5. The render matrix
 
+The capture stage decides which route produces it; see [capture.md](capture.md). Everything below is the built-in route.
+
 `--url http://localhost:3000/page` with Playwright: 360, 768 and 1440, both themes, both locales, a screenshot and a DOM snapshot per cell. Detail: [matrix.md](matrix.md).
 
 ## 6. Accessibility, measured
