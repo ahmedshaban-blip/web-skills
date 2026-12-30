@@ -1,0 +1,55 @@
+name: web-design-team
+
+# The skill ships no script: its work is the rules it states, the routing to the
+# four skills it hands motion, the screenshot loop, performance and the grade to,
+# and the shape the repo requires of every skill. The suite is that proof, so it
+# runs on every Python the repo promises.
+
+on:
+  push:
+    paths:
+      - "web-design-team/**"
+      - ".github/workflows/web-design-team-ci.yml"
+  pull_request:
+    paths:
+      - "web-design-team/**"
+      - ".github/workflows/web-design-team-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: py${{ matrix.python }}
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: The suite
+        working-directory: web-design-team
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: The lesson pointer is on line seven
+        run: |
+          set -eu
+          line=$(sed -n '7p' web-design-team/SKILL.md)
+          case "$line" in
+            *"]\(lessons.md\)"*) echo "$line" ;;
+            *) echo "line 7 does not point at lessons.md: $line"; exit 1 ;;
+          esac
+
+      - name: The four skills it routes to are still here
+        run: |
+          set -eu
+          for name in web-motion-design web-hillclimb web-performance-optimization design-auditor; do
+            test -f "$name/SKILL.md" || { echo "$name is missing, so the routing is broken"; exit 1; }
+          done
+          echo "all four routed skills present"
