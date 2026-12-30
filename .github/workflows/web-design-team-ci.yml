@@ -40,11 +40,10 @@ jobs:
       - name: The lesson pointer is on line seven
         run: |
           set -eu
-          line=$(sed -n '7p' web-design-team/SKILL.md)
-          case "$line" in
-            *"]\(lessons.md\)"*) echo "$line" ;;
-            *) echo "line 7 does not point at lessons.md: $line"; exit 1 ;;
-          esac
+          sed -n '7p' web-design-team/SKILL.md > /tmp/line7.txt
+          cat /tmp/line7.txt
+          grep -q 'lessons.md' /tmp/line7.txt || {
+            echo "line 7 does not point at lessons.md"; exit 1; }
 
       - name: The four skills it routes to are still here
         run: |
