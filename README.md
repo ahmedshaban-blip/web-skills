@@ -16,11 +16,40 @@ Keep the folder name. Several skills resolve files relative to their own directo
 
 ### Install them all at once
 
-`tools/install-skills/` is a small Node CLI with no dependencies. It finds the agents installed on this machine, shows the skills path each one reads before anything is written, lets you pick several or all of them, installs as a link or a copy, and then verifies the skill is readable at that path.
+Three entry points, the same destination (the skills folder each agent reads). Pick one by how much control you want.
+
+**1. The skills CLI, the shortest.** For anyone who wants the skills installed and nothing else:
 
 ```bash
+npx skills add ahmedshaban-blip/web-skills
+```
+
+It reads the public repository, finds the folders holding a `SKILL.md`, installs them into `.agents/skills` in the folder you run it from, and symlinks the agents it finds. Measured on a real run rather than assumed: a re-install **replaces the skill folder, so `lessons.local.md` does not survive it** (use route 2 with `--update` if you keep local lessons).
+
+**2. Our installer, from anywhere.** The same tool with its flags and its care: it finds the agents on this machine, shows the path it will write before writing anything, installs a link or a copy, verifies the result, and `--update` refreshes a copy while keeping its `lessons.local.md`.
+
+```bash
+npx github:ahmedshaban-blip/web-skills
+```
+
+The first run downloads the repository into npm's cache, a few seconds on a cold cache and an empty home directory; after that the cache answers. No clone of your own.
+
+**3. Our installer, from a checkout.** Every flag, from a copy you already have:
+
+```bash
+git clone https://github.com/ahmedshaban-blip/web-skills
+cd web-skills
 node tools/install-skills/install-skills.mjs ahmedshaban-blip/web-skills
 ```
+
+On Windows, from the folder you cloned into:
+
+```powershell
+cd C:\Users\<you>\web-skills
+node .\tools\install-skills\install-skills.mjs ahmedshaban-blip/web-skills
+```
+
+The local command fails from another folder because the script path is relative to the working directory: Node looks for `tools/install-skills/install-skills.mjs` under wherever the terminal is standing, and the installer needs its own files on disk even though it clones the target repository into its cache. Routes 1 and 2 do not have that problem.
 
 Details, the agent table with the documentation each path comes from, and the flags: [`tools/install-skills/README.md`](tools/install-skills/README.md).
 
