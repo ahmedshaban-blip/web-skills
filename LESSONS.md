@@ -82,6 +82,26 @@ rejects it; then the file is trimmed.
 `lessons.local.md` holds 30 lines of entries. Past that it is a backlog, not a
 lesson file: present the list, get the decision, trim.
 
+## Why a skill has no line cap
+
+The 150-line cap is a rule for code in a project, not a rule for a skill. It came
+into the skills by imitation, and it did harm: a file at its limit puts pressure
+on the next edit, and the easiest edit is to delete a rule that looks redundant.
+
+So there is no cap on `SKILL.md` or on a reference, and nothing fails on length.
+Three things replace it:
+
+- **Growth is by promotion, never by deletion.** When a `SKILL.md` grows, the
+  detail moves into a reference and a pointer line stays behind, exactly as
+  `## Promotion` says. A rule is deleted only because the rule was wrong.
+- **A size notice, not a limit.** Past 150 lines the validator prints the line
+  count and suggests promoting detail. It never fails, and it never fails under
+  `--strict` either.
+- **A removal must be declared.** The validator compares every `SKILL.md` with
+  the base branch and fails when a rule line disappeared without an entry in
+  `REMOVED-RULES.md`, which records where the rule went and why. A reworded rule
+  is recognised when most of its words survive; below that it is declared.
+
 ## Reporting
 
 Every lesson is reported to the user in one line, so it can be vetoed. A lesson

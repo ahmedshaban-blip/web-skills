@@ -2,7 +2,8 @@ name: lessons
 
 # The lessons protocol is enforced, not hoped for: every skill folder has a
 # lessons.md, its SKILL.md points at it once, every entry has the four fields,
-# and no file is over the cap.
+# and no rule has left a SKILL.md undeclared. Skills carry no line cap: a long
+# SKILL.md is a notice, never a failure.
 
 on:
   push:
@@ -28,11 +29,15 @@ jobs:
     name: the lessons protocol holds
     runs-on: ubuntu-22.04
     steps:
+      # Full history: the removal check compares each SKILL.md with its version
+      # on the base branch, which needs the ref to exist.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
       - name: The validator's own tests
         run: node --test tools/validate-lessons.test.mjs
       - name: Every skill carries the protocol
-        run: node tools/validate-lessons.mjs .
+        run: node tools/validate-lessons.mjs . --base origin/main
