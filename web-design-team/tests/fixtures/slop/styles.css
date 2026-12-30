@@ -1,0 +1,10 @@
+body { font-family: Inter, sans-serif; background: #FDFBF7; color: #1B1B1F; }
+.hero { background: linear-gradient(135deg, #7C3AED, #4F46E5); padding: 96px 24px; text-align: center; }
+.eyebrow { text-transform: uppercase; letter-spacing: 0.2em; font-size: 11px; color: #EDE9FE; }
+h1 { font-size: 56px; color: #FFFFFF; }
+.cta { background: #8B5CF6; color: #FFFFFF; border-radius: 16px; padding: 16px 28px; box-shadow: 0 0 40px rgba(139, 92, 246, 0.6); }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 64px 24px; }
+.card { background: #FFFFFF; border-radius: 16px; box-shadow: 0 8px 24px rgba(17, 24, 39, 0.08); padding: 32px; backdrop-filter: blur(12px); }
+.icon { font-size: 28px; }
+.meta { font-family: monospace; color: #6B7280; text-align: center; }
+.code { font-family: ui-monospace, monospace; color: #9CA3AF; }
