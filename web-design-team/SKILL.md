@@ -38,7 +38,8 @@ A page already in the project is never designed again as if it were new.
 | 4 | Motion | what actually needs motion, and why | `web-motion-design` |
 | 5 | Accessibility | contrast, targets, keyboard, semantics, zoom | [standards.md](references/standards.md) |
 | 6 | Frontend | structure, tokens, files, tests | [build.md](references/build.md), [performance.md](references/performance.md) |
-| 7 | Council | five passes, then delivery | [council.md](references/council.md) |
+| 7 | Capture | the matrix, before anyone votes | [capture.md](references/capture.md) |
+| 8 | Council | five passes on the captured page, then delivery | [council.md](references/council.md) |
 
 Every role writes its section into `.agent/design/<page>.md`. A later role reads that file instead of re-scanning the project, and a role never repeats the decision the role before it made.
 
@@ -67,6 +68,10 @@ node scripts/audit.mjs --brief .agent/design/<page>.md --src src \
 ```
 
 It prints at most 20 lines, and that summary is what you read; a screenshot is opened only when a finding needs eyes on it. Every finding carries `file:line`, a measured value or a screenshot crop, and a finding with none of the three does not count. Playwright and axe are optional: a check that could not run is reported as skipped with its reason, never as passed. The stages, the report schema and the token budget: [audit.md](references/audit.md), [evidence.md](references/evidence.md), [matrix.md](references/matrix.md), [tokens-audit.md](references/tokens-audit.md).
+
+## Capture before the council
+
+The council never votes blind. Capture is step 7, before the vote: the render matrix at 360, 768 and 1440, both themes, both locales, and a missing cell is an open item rather than a pass. At that stage ask once, numbered, with a default: the built-in matrix on the running dev server (the default), a live URL through `web-hillclimb` for the real rendered page (then ask for the URL), or both. If Playwright or the browser is unavailable, say so and fall back to the built-in matrix only with the user's agreement. No capture, no council: [capture.md](references/capture.md).
 
 ## The fourteen standards
 
@@ -116,6 +121,7 @@ When the council has passed, offer `web-hillclimb` as an optional last stage: Pl
 | `references/audit.md` | The audit layer: the ten stages, the commands, the report, the degradation rules |
 | `references/evidence.md` | The evidence rule, the two labels, the confidence, the estimate, the calibration fixtures |
 | `references/matrix.md` | The render matrix, the DOM checks, the state matrix, the performance budget, the RTL pass |
+| `references/capture.md` | The mandatory capture before the council: the one question, the two routes, what the council receives |
 | `references/tokens-audit.md` | The Tailwind adapter and the token file audit |
 | `scripts/audit.mjs` | The runner: source scan, token audit, render matrix, one JSON report and a short summary |
 | `scripts/lib/` | The pieces: `slop`, `tailwind`, `tokens`, `geometry`, `render`, `report` |
@@ -127,6 +133,8 @@ When the council has passed, offer `web-hillclimb` as an optional last stage: Pl
 * A hardcoded colour, space, font size or radius in a component is a council fail, not a style preference. The token goes into the token layer first, then the component uses it.
 
 * A component file over 150 lines, or two components in one file, is the Frontend Auditor's fail. Split by responsibility, not by chopping the render in half.
+
+* A council that votes without the captured matrix is voting on a description. Run the capture stage first, and name any cell that is missing.
 
 * A skeleton that no longer matches its page after an edit is a blocking item, not a follow-up. It is the first thing that goes stale.
 

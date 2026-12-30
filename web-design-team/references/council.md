@@ -4,6 +4,8 @@ Read this when the page is finished and needs its five verdicts.
 
 Five members, at the end, on the finished page. Each gives **pass** or **fail with one reason only**. No delivery before all five pass.
 
+The council sits on the capture from [capture.md](capture.md), with the audit report beside it. No capture, no council: a vote on a description of the page is not a review.
+
 ## 1. Design Critic
 
 Is there a tell from the banned list in [anti-slop.md](anti-slop.md), and is there an idea at all?

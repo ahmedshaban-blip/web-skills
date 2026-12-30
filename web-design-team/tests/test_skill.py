@@ -349,6 +349,37 @@ class AuditLayerTest(unittest.TestCase):
         self.assertIn("skipped", text)
         self.assertIn("playwright is not installed", read(REF_DIR / "audit.md"))
 
+class CaptureTest(unittest.TestCase):
+    """Capture is mandatory before the council, and it is the council's input."""
+
+    def test_the_rule_is_stated(self):
+        text = read(SKILL) + read(REF_DIR / "capture.md")
+        self.assertIn("No capture, no council", text)
+        self.assertIn("The council never votes blind", text)
+
+    def test_the_one_question_has_numbered_options_and_a_default(self):
+        page = read(REF_DIR / "capture.md")
+        for needle in ("1. The built-in render matrix", "2. A live URL through web-hillclimb",
+                       "3. Both", "the default", "ask for the URL"):
+            self.assertIn(needle, page, needle)
+
+    def test_the_two_routes_and_the_fallback(self):
+        page = read(REF_DIR / "capture.md")
+        self.assertIn("scripts/audit.mjs", page)
+        self.assertIn("web-hillclimb", page)
+        self.assertIn("only with his agreement", page)
+        self.assertIn("The climb loop is **not** part of capture", page)
+
+    def test_the_council_sits_on_the_capture(self):
+        council = read(REF_DIR / "council.md")
+        self.assertIn("No capture, no council", council)
+        self.assertIn("capture.md", council)
+
+    def test_the_pipeline_captures_before_it_votes(self):
+        skill = read(SKILL)
+        self.assertIn("| 7 | Capture |", skill)
+        self.assertIn("| 8 | Council |", skill)
+
 
 if __name__ == "__main__":
     unittest.main()
