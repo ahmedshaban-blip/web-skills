@@ -259,3 +259,34 @@ test('avoid-ai-design: lessons is a step and the project rules are read', () => 
   assert.match(text, /Read the project's own rules too/);
   assert.match(text, /the scanner reads that file too/);
 });
+
+test('avoid-ai-design: a value in a span is not an accented headline word', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sd5-'));
+  fs.writeFileSync(
+    path.join(dir, 'List.tsx'),
+    'export function L({ n }) { return <section><h2>Records <span className="count">{n}</span></h2></section>; }',
+  );
+  const clean = spawnSync('node', [path.join(root, 'avoid-ai-design', 'scripts', 'detect.mjs'), '--json', dir], {
+    encoding: 'utf8',
+  });
+  assert.equal(
+    JSON.parse(clean.stdout).findings.some((finding) => finding.id === 'SD5'),
+    false,
+    'SD5 fired on a count, not on an accented word',
+  );
+
+  fs.writeFileSync(
+    path.join(dir, 'Head.tsx'),
+    'export function H() { return <h1>Cairo <span className="accent">photographed</span></h1>; }',
+  );
+  const hit = spawnSync('node', [path.join(root, 'avoid-ai-design', 'scripts', 'detect.mjs'), '--json', dir], {
+    encoding: 'utf8',
+  });
+  assert.equal(
+    JSON.parse(hit.stdout).findings.some((finding) => finding.id === 'SD5'),
+    true,
+    'SD5 stopped seeing a real accented word',
+  );
+});

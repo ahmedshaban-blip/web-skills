@@ -188,7 +188,12 @@ const RULES = [
       const out = [];
       for (const m of matches(ctx.text, /<h([12])\b[^>]*>([\s\S]{0,600}?)<\/h\1>/i)) {
         const inner = m[2];
-        const acc = inner.match(/<(span|em|i|b|strong|mark)\b([^>]*)>([\s\S]{1,60}?)<\/\1>/i);
+        // A span that only holds a value ({count}, {n}) is a number beside a label,
+        // not an accented word: it carries no letter of its own to accent.
+        const acc = [...inner.matchAll(/<(span|em|i|b|strong|mark)\b([^>]*)>([\s\S]{1,60}?)<\/\1>/gi)]
+          .filter((hit) => /[A-Za-z]/.test(hit[3].replace(/\{[^}]*\}/g, " ")))
+          .map((hit) => [hit[0], hit[1], hit[2], hit[3]])[0];
+        if (!acc) continue;
         if (!acc) continue;
         const words = acc[3].replace(/<[^>]+>/g, "").trim().split(/\s+/).filter(Boolean).length;
         const all = inner.replace(/<[^>]+>/g, " ").trim().split(/\s+/).filter(Boolean).length;
