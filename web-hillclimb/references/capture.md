@@ -87,4 +87,13 @@ hc state add "filtered-list" --text "Apply" --fill "css=#search=cairo" --reset e
 
 ## The wait before the capture
 
-`hc shots` requests the configured URL first and waits up to 20s for an answer, printing `dev server : answered in …`. That request is also what makes a dev server compile the edited route, so the frame that follows is the build the edit produced. `--no-server-wait` skips it; do that only when the server is already warm and the 20s is in the way.
+Two conditions, and the wait ends as soon as both hold:
+
+1. The dev server answers a request for the configured URL (`dev server : answered in …`). That request is what makes a dev server compile the edited route. No answer in 5s is reported and the capture continues anyway; `--no-server-wait` skips it.
+2. The page itself is quiet: Playwright `networkidle`, then no DOM mutation for `--dom-quiet-ms` (default 500), reported as `page ready : … network idle + DOM stable in …`.
+
+`--load-timeout` (default 20000) is the ceiling for step 2, not a sleep. `--wait-selector` runs before both and stays an extra condition; `--settle-ms` is an optional extra pause and defaults to 0.
+
+## The DOM fingerprint
+
+Every base capture hashes its visible structure and labels into `rounds/<label>/dom.json` and compares with the nearest earlier numeric round. Identical fingerprints print `DOM UNCHANGED: …` — the page the reviewer is about to see may not contain the edit. A CSS-only change produces the same warning, so it is a warning and never a block; if you changed markup and see it, fix the build and capture again rather than judging the images.

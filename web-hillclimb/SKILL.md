@@ -179,7 +179,8 @@ hc start --no-hold-check                           # skip the second-frame confi
 hc start --scroll N                                # capture N extra viewport slices down the page
 hc start --settle-ms 1200                          # wait longer for the page to settle before each shot
 hc start --storage-state .auth/state.json          # saved cookies + localStorage, for a page behind a login
-hc start --no-server-wait                          # skip the pre-capture wait for the dev server
+hc start --no-server-wait                          # skip the dev-server probe before capturing
+hc start --load-timeout 8000 --dom-quiet-ms 300    # ceiling for network idle + DOM stability, and the quiet window
 hc start --label final                             # optional final score reusing last kept captures
 hc finish 0 --clip                                 # baseline score (the only per-round score)
 hc finish <round> --compare --clip                 # blind A/B verdict -> keep or revert
@@ -189,7 +190,19 @@ hc next | hc status | hc logs
 hc html [round] [--summary] [--embed] [--open]     # Slider + Hold + 2-Color Diff report (auto-summarizes 0 vs final at end)
 ```
 
-**Every capture asks the dev server for the page before Playwright opens it.** A dev server compiles a route on its first request (Next.js especially), so `hc start` / `hc shots` requests the URL, waits up to 20s for an answer, and prints `dev server : answered in 1.2s (http://localhost:3000/dashboard)`. Without an answer it says so and captures anyway, which is the case where the frame may show the previous build: fix the server, or pass `--no-server-wait` when you know the page is already warm.
+**A capture waits for the page, not for a fixed number of seconds.** Two conditions, in order, and the wait ends the moment both hold:
+
+1. **The server answers.** A dev server compiles a route on its first request (Next.js especially), so `hc start` / `hc shots` requests the URL first and prints `dev server : answered in 0.3s (http://localhost:3000/dashboard)`. No answer after 5s prints `no answer after 5.0s (…) - capturing anyway` on stderr; `--no-server-wait` skips this step.
+2. **The page is quiet.** Playwright waits for `networkidle`, then a `MutationObserver` waits for the DOM to stop changing for 500ms, and the run prints `page ready : light/desktop network idle + DOM stable in 0.8s`. `--load-timeout` (default 20000) is only the ceiling: a warm page is ready in well under a second, a slow one gives up at the deadline and says `gave up after 20.0s (network never went idle or the DOM kept changing)`.
+
+`--wait-selector` still runs first and stays an additional condition, and `--settle-ms` is an extra pause for anyone who wants one (it is 0 by default now).
+
+**The run fingerprints the DOM every round.** Each base capture hashes its structure and visible labels into `rounds/<label>/dom.json` and compares with the nearest earlier round:
+
+- different → `dom fingerprint: 2 of 4 capture(s) differ from round 1`
+- identical → `DOM UNCHANGED: all 4 capture(s) have the same structure and labels as round 1. If you changed the markup, the edit did not reach the page: check the dev server and capture again before judging these images. A CSS-only change looks exactly like this.`
+
+That warning is the one to act on: it means the images in front of the reviewer may not contain the edit at all. It is a warning, never a stop, because a CSS-only change leaves the DOM identical.
 
 **A page behind a login** is captured with `--storage-state <file>`, a Playwright `storageState` JSON (cookies + localStorage) that the browser context loads. Without the flag the context starts clean, exactly as before, and a protected route captures as its login page.
 

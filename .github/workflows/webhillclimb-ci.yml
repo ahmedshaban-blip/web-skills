@@ -57,6 +57,10 @@ jobs:
           ./hc --help
           python scripts/hillclimb.py --help
 
+      - name: the readiness helpers (no browser)
+        working-directory: web-hillclimb
+        run: node test/test_readiness.mjs
+
   no-pillow:
     name: py3.11 without Pillow
     runs-on: ubuntu-22.04
