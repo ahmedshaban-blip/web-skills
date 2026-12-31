@@ -300,3 +300,11 @@ test('frontend-design: the plan has a file, the floor has numbers, the scanner r
   assert.match(text, /node \.\.\/avoid-ai-design\/scripts\/detect\.mjs/);
   assert.match(text, /`DELIVERED` with the plan path and the scan result, or `HELD`/);
 });
+
+test('design-auditor: routes to skills that exist here, and its tools read a real project', () => {
+  const skill = fs.readFileSync(path.join(root, 'design-auditor', 'SKILL.md'), 'utf8');
+  assert.ok(skill.includes('The commands this skill used to name'), 'the note that the old targets are not installed is gone');
+  assert.ok(!skill.includes('### Hand-off to interface-refinement'), 'the hand-off still names a skill this repo does not have');
+  assert.ok(skill.includes('Run from the skill folder (`design-auditor`)'), 'the run folder is still the wrong path');
+  assert.ok(fs.existsSync(path.join(root, 'design-auditor', 'tests', 'test_auditor_gaps.py')), 'the tool fixes are not pinned');
+});

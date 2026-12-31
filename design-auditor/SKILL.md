@@ -3,7 +3,7 @@ name: design-auditor
 description: >
   Grade a UI (Design, AI-slop and Accessibility, A-F) and gate it in CI: batch WCAG
   contrast, token compliance, slop detection. Use when asked to audit, score or gate a UI;
-  to fix one, use interface-refinement.
+  to fix one, use avoid-ai-design or frontend-design.
 license: MIT + Commons Clause
 metadata:
   version: 2.2.0
@@ -18,7 +18,7 @@ metadata:
 # Design Auditor
 Before work, read [lessons.md](lessons.md), and `lessons.local.md` if it exists. Write every new lesson to `lessons.local.md`; the rules are in [LESSONS.md](../LESSONS.md).
 
-The agent audits a web UI and reports three independent letter grades (Design, AI Slop, Accessibility) with prioritised findings, and turns the measurable parts (contrast, token compliance, slop patterns) into CI gates. This skill measures and reports. It does not edit the interface: to fix what it finds, hand the findings to `engineering/interface-refinement`, which owns the refinement commands and its own pattern detector.
+The agent audits a web UI and reports three independent letter grades (Design, AI Slop, Accessibility) with prioritised findings, and turns the measurable parts (contrast, token compliance, slop patterns) into CI gates. This skill measures and reports. It does not edit the interface: to fix what it finds, hand the findings to the skills in this repo that own the change ([avoid-ai-design](../avoid-ai-design/SKILL.md) for the slop patterns and their detector, [frontend-design](../frontend-design/SKILL.md) for page structure, [web-design-team](../web-design-team/SKILL.md) for the build).
 
 ## When to Use
 
@@ -27,7 +27,7 @@ The agent audits a web UI and reports three independent letter grades (Design, A
 - Checking CSS against a design-token file, or gating a PR on compliance.
 - Tracking a design's grade against a previous audit (baseline).
 
-Not for: fixing the UI (`engineering/interface-refinement`), choosing a design system from a brief (`product-team/design-direction`), or a full WCAG scan of markup (`engineering/a11y-audit`).
+Not for: fixing the UI ([avoid-ai-design](../avoid-ai-design/SKILL.md), [frontend-design](../frontend-design/SKILL.md)), choosing a design system from a brief ([frontend-design](../frontend-design/SKILL.md)), or a full WCAG scan of markup ([web-security-testing](../web-security-testing/SKILL.md) for the security pass, and this skill's own [references/accessibility_checklist.md](references/accessibility_checklist.md) for the criteria).
 
 ## Clarify First
 
@@ -45,30 +45,27 @@ Ask about the two or three inputs that matter most for this request, not the who
 2. **Judge the rest.** Walk the 12 categories in [references/design_audit_methodology.md](references/design_audit_methodology.md) (hierarchy, typography, layout, interaction, copy ...) and write each finding with a priority, an impact and a fix. These judgments are yours: `design_scorer.py` only aggregates the scores and findings you enter, so the Design grade is as good as that input. Say so in the report.
 3. **Score** with `design_scorer.py` (optionally `--baseline` from the last audit). Check a hand-written findings file first with `score_model.py`.
 4. **Report** the three grades, the top findings by impact, and the measured results. **[PROVEN]** Accessibility failures are never low priority; WCAG AA is the floor.
-5. **Hand off the fix** to `engineering/interface-refinement` (table below). Token violations are the one mechanical fix: swap in the suggested token.
+5. **Hand off the fix** to the skill that owns it (table below). Token violations are the one mechanical fix: swap in the suggested token.
 6. **Verify** by rerunning the measured checks after the fixes land; they must pass before the grade changes. Rescore with `--baseline` set to this audit.
 
 **[PROVEN]** The contrast checker implements the WCAG 2.x contrast ratio (1.4.3 text, 1.4.11 non-text UI). Every other WCAG 2.2 criterion, including the 2.2 additions (focus not obscured, target size, dragging alternatives, accessible authentication), is a by-hand check: run them from [references/accessibility_checklist.md](references/accessibility_checklist.md) (criteria tables plus the manual and assistive-technology passes in its Testing Methodology section) in a real browser, and enter what fails as `accessibility` findings for the scorer. APCA (the WCAG 3 draft method) gives different results for some pairs.
 
-### Hand-off to interface-refinement
+### Hand-off to the skills in this repo
 
-The slop detector here grades landing-page templates; it carries no fix rules of its own beyond a one-line hint. Route each finding type to the interface-refinement command that owns the change, and let that skill's detector (`ui_slop_detector.py`) confirm the fix:
+The slop detector here grades landing-page templates; it carries no fix rules of its own beyond a one-line hint. The commands it used to name (`interface-refinement`, `design-direction`, `a11y-audit`) are not in this repo, so each finding type goes to a skill that is:
 
-| `pattern_type` | interface-refinement command |
-|----------------|------------------------------|
-| `visual_gradient` | `colorize` |
-| `visual_shadow`, `visual_blur` | `quieter` |
-| `visual_radius` | `extract` (radius scale as tokens) |
-| `visual_icons` | `polish` |
-| `structural_hero`, `structural_grid`, `structural_ordering`, `structural_pricing` | `layout` |
-| `structural_testimonial` | `clarify` (real names, sources, specifics) |
-| `copy_cta`, `copy_buzzwords`, `copy_placeholder` | `clarify` |
+| `pattern_type` | Owning skill |
+|----------------|--------------|
+| `visual_gradient`, `visual_shadow`, `visual_blur`, `visual_radius` | [avoid-ai-design](../avoid-ai-design/SKILL.md): its scanner finds the same patterns and its rules say what replaces them |
+| `visual_icons` | [web-design-team](../web-design-team/SKILL.md), the UI role and [references/build.md](../web-design-team/references/build.md) |
+| `structural_hero`, `structural_grid`, `structural_ordering`, `structural_pricing`, `structural_testimonial` | [frontend-design](../frontend-design/SKILL.md) for the page's structure |
+| `copy_cta`, `copy_buzzwords`, `copy_placeholder` | [avoid-ai-design](../avoid-ai-design/SKILL.md), the copy rules |
 
-**[RECOMMENDED]** When several findings share a cause (a stock template), say so and recommend `critique` first rather than a list of per-property fixes.
+**[RECOMMENDED]** When several findings share a cause (a stock template), say so and recommend one structural change first rather than a list of per-property fixes.
 
 ## Quick Start
 
-Run from the skill folder (`engineering/design-auditor`):
+Run from the skill folder (`design-auditor`):
 
 ```bash
 python3 scripts/color_contrast_checker.py --input assets/sample_color_pairs.json --level AA --suggest-fixes --format text  # 2 of 4 fail (exit 1)
@@ -109,7 +106,7 @@ All tools take `--format json|text`; the four entry points also take `--output <
 
 **Mistake:** Fixing slop findings one property at a time.
 **Why it happens:** Each finding has its own fix line.
-**Instead:** Slop is usually a missing point of view. Hand the findings to interface-refinement and fix the direction, then rerun the detector.
+**Instead:** Slop is usually a missing point of view. Hand the findings to avoid-ai-design and fix the direction, then rerun the detector.
 
 **Mistake:** Reading a clean slop scan as "the design is good".
 **Why it happens:** Grade A looks like a pass.
@@ -159,7 +156,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 - Landing-page template and stock-copy detection, as a grade and a CI gate
 
 **Out of Scope:**
-- Editing the interface or prescribing redesigns; that is interface-refinement's job
+- Editing the interface or prescribing redesigns; that is avoid-ai-design's and frontend-design's job
 - Rendering pages, breakpoints, keyboard and screen-reader passes; do those in a real browser
 - Usability research
 
@@ -168,10 +165,12 @@ Load the reference that matches the task — keep this file lean and pull detail
 - Token compliance proves values match the token file, not that the token file is good.
 
 **Related skills (one job each):**
-- `engineering/interface-refinement` — refines an existing UI with named commands; its detector confirms the fix.
-- `product-team/design-direction` — chooses the design system (palette, type, tokens) from a brief.
-- `engineering/marketing-site-builder` — builds a marketing site and runs its finish gate.
-- `engineering/a11y-audit` — scans markup for WCAG issues beyond contrast (alt text, labels, landmarks).
-- `product-team/ui-design-system` — designs and documents a component and token system.
-- `product-team/product-designer` — UX research, flows and design process.
-- `engineering/senior-frontend` — implements components and pages.
+- [avoid-ai-design](../avoid-ai-design/SKILL.md) - finds and fixes the AI-slop patterns; its scanner is the code-certain half of this one.
+- [frontend-design](../frontend-design/SKILL.md) - builds or restyles the page the findings point at.
+- [web-design-team](../web-design-team/SKILL.md) - the six-role build with its own audit runner and brief gate.
+- [web-motion-design](../web-motion-design/SKILL.md) - motion, its numbers and the jank audit.
+- [web-performance-optimization](../web-performance-optimization/SKILL.md) - the performance side of the same page.
+- [web-security-testing](../web-security-testing/SKILL.md) - the security pass, including the bundle secret scan.
+- [react-web-app-audit](../react-web-app-audit/SKILL.md) - the whole-app audit that runs this one as one of its passes.
+
+The commands this skill used to name (`interface-refinement`, `design-direction`, `a11y-audit`, `senior-frontend`, `ui-design-system`, `product-designer`, `marketing-site-builder`) belong to another repository and are not installed here.

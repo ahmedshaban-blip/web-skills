@@ -31,6 +31,52 @@ TOKEN_CATEGORIES = _MODEL["categories"]
 SKIP_VALUES = set(_MODEL["skip_values"])
 
 
+# A project usually keeps its tokens in CSS custom properties, not in a JSON export.
+# The category comes from the property's own name, which is the only signal there is.
+CSS_TOKEN_CATEGORIES = [
+    ("colors", ("color", "colour", "surface", "background", "bg", "text", "ink", "accent", "border", "tint", "shade")),
+    ("spacing", ("space", "spacing", "gap", "inset", "pad")),
+    ("font_sizes", ("font-size", "text-size", "type-size")),
+    ("font_families", ("font-family", "font-face", "typeface")),
+    ("font_weights", ("font-weight", "weight")),
+    ("line_heights", ("line-height", "leading")),
+    ("border_radii", ("radius", "radii", "round")),
+    ("shadows", ("shadow", "elevation")),
+    ("breakpoints", ("breakpoint", "bp-")),
+    ("z_indices", ("z-index", "z-")),
+    ("transitions", ("motion", "duration", "transition", "ease", "delay")),
+]
+
+
+def css_token_category(name: str) -> str:
+    """Bucket a custom property by its name; unknown names count as colours."""
+    lowered = name.lower().lstrip("-")
+    for category, needles in CSS_TOKEN_CATEGORIES:
+        if any(needle in lowered for needle in needles):
+            return category
+    return "colors"
+
+
+def tokens_from_css(path: str) -> dict:
+    """Read a CSS file's custom properties into the token shape load_tokens returns."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+    except FileNotFoundError:
+        print(f"Error: Token file not found: {path}", file=sys.stderr)
+        sys.exit(2)
+    tokens = {}
+    for name, value in re.findall(r"(--[\w-]+)\s*:\s*([^;{}]+)", text):
+        value = value.strip()
+        if not value or value.startswith("var("):
+            continue
+        tokens.setdefault(css_token_category(name), set()).add(value)
+    if not tokens:
+        print(f"Error: no custom properties found in {path}", file=sys.stderr)
+        sys.exit(2)
+    return tokens
+
+
 def load_tokens(path: str) -> dict:
     """Load design tokens from JSON: {category: {name: value} or [values]}.
 
@@ -38,6 +84,9 @@ def load_tokens(path: str) -> dict:
     font_families, font_weights, line_heights, border_radii, shadows, breakpoints,
     z_indices, transitions); see assets/sample_tokens.json.
     """
+    if path.lower().endswith(".css"):
+        data = tokens_from_css(path)
+        return {category: set(values) for category, values in data.items()}
     try:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)

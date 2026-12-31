@@ -22,6 +22,7 @@ import argparse
 import importlib.util as _ilu
 import json
 import os
+import re
 import sys
 from datetime import datetime
 
@@ -61,9 +62,47 @@ def compute_slop_grade(findings: list[SlopFinding], threshold: float) -> str:
         return "F"
 
 
+SHELL_TAGS_RE = re.compile(r"<(script|style|template|noscript)\b[^>]*>.*?</\1>", re.I | re.S)
+TAG_RE = re.compile(r"<[^>]+>")
+
+
+def has_rendered_content(html_content: str) -> bool:
+    """False for a client-rendered app's shell, which has nothing to grade.
+
+    `<div id="root"></div>` and a script tag is the whole HTML of a Vite or Next client
+    page. Every detector finds nothing in it, so the report came back Grade A: a pass
+    for a page the tool never saw.
+    """
+    without_shell = SHELL_TAGS_RE.sub(" ", html_content)
+    text = re.sub(r"\s+", " ", TAG_RE.sub(" ", without_shell)).strip()
+    elements = len(re.findall(r"<(div|section|header|main|article|nav|footer|h[1-6]|p|ul|button|a)\b", without_shell, re.I))
+    return len(text) >= 40 or elements >= 3
+
+
 def analyze(html_content: str, css_content: str, threshold: float) -> dict:
     """Run all detection passes and produce a report."""
     all_findings: list[SlopFinding] = []
+
+    if not has_rendered_content(html_content):
+        return {
+            "metadata": {
+                "generated_at": datetime.now().isoformat(),
+                "tool": "ai_slop_detector.py",
+                "version": "2.0.0",
+                "threshold": threshold,
+            },
+            "auditable": False,
+            "grade": "n/a",
+            "summary": {"total_patterns": 0, "above_threshold": 0, "below_threshold": 0, "by_category": {}},
+            "findings": [],
+            "findings_by_category": {},
+            "reason": (
+                "the HTML has no rendered content: it is a mount element and a script tag, "
+                "which is the whole HTML of a client-rendered app. Pass the server-rendered "
+                "HTML, the DOM after hydration, or the components themselves. No grade is "
+                "given, because an A here would be a pass for a page this tool never saw."
+            ),
+        }
 
     # Visual patterns (CSS-focused)
     all_findings.extend(_vis.detect_stock_gradients(css_content))
@@ -127,6 +166,12 @@ def format_text_report(report: dict) -> str:
     lines.append(f"Generated: {report['metadata']['generated_at']}")
     lines.append(f"Threshold: {report['metadata']['threshold']}")
     lines.append("")
+
+    if report.get("auditable") is False:
+        lines.append("AI Slop Grade: n/a")
+        lines.append("")
+        lines.append(f"Not auditable: {report['reason']}")
+        return "\n".join(lines)
 
     lines.append(f"AI Slop Grade: {report['grade']}")
     lines.append("")
