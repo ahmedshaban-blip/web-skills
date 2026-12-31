@@ -348,3 +348,11 @@ test('web-ui-screenshot: a Chrome on the machine is enough, and check reads a ra
   assert.ok(wspec.includes('"elements" in raw'), 'check no longer accepts a raw dom.js dump');
   assert.ok(!wspec.includes('fspec approve'), 'the error message still names a command that does not exist');
 });
+
+test('web-hillclimb: a Chrome already on the machine captures, and a missing browser is one line', () => {
+  const script = fs.readFileSync(path.join(root, 'web-hillclimb', 'scripts', 'hillclimb.py'), 'utf8');
+  assert.equal((script.match(/chromium\.launch\(\{ headless: true, channel: 'chrome' \}\)/g) || []).length, 2,
+    'both launch sites must try the installed Chrome');
+  assert.ok(script.includes('NO_BROWSER_MESSAGE'), 'a missing browser is not turned into an actionable line');
+  assert.ok(script.includes('CHROME_PATH'), 'CHROME_PATH is not honoured');
+});
