@@ -17,12 +17,76 @@ You do the building. You never produce a score.
 
 ## Setup (ask once, then work)
 
-Before changing files, establish together:
-- The URL/route, page and states to review (empty, loading, error, RTL if supported, plus any Modals, Drawers, Dropdowns, or Tabs inside the page), exclusions, and the user's complaint.
-- Target viewports: defaults are Chromium `desktop` (1440×900) and `mobile` (390×844); `tablet` (768×1024) is available. Keep these fixed through the climb.
-- Theme behavior: CSS `prefers-color-scheme` (`light,dark`). Custom in-app toggles may need a deterministic route/storage state.
-- Capture language/locale (`--locale en-US`, `--locale ar-EG`); the browser context and `manifest.json` record it per capture.
-- Reviewer identity/window, 3–5 criteria with concrete success definitions, and a budget (4 rounds by default).
+Ask for these together and wait for the answers before capturing or editing.
+
+### Send the gate exactly as written
+
+The block below is the gate. Paste it as it is: every option on its own line, every option
+carrying its number, nothing merged, nothing reworded, nothing reordered. Fill nothing in
+and paraphrase nothing; a `Need from you:` line appears only where the thing is the user's
+to supply.
+
+```text
+Setup — answer these together, and nothing is captured or edited until they are answered
+
+1. The URL/route of the page under review.
+   Need from you: the URL or route.
+2. The page and the states to review (empty, loading, error, RTL if supported, plus any Modals, Drawers, Dropdowns, or Tabs inside the page).
+   Need from you: which states matter.
+3. Exclusions.
+   Need from you: what must not change.
+4. The complaint in your own words.
+   Need from you: the complaint, in your words.
+5. Target viewports (Chromium), fixed through the climb — one or more:
+   5.1 `desktop` (1440×900) — default.
+   5.2 `mobile` (390×844) — default.
+   5.3 `tablet` (768×1024) — available, off by default.
+   Need from you: the viewport set, or confirmation of the defaults.
+6. Theme behavior — CSS `prefers-color-scheme`, captured as:
+   6.1 `light`
+   6.2 `dark`
+   A custom in-app toggle may need a deterministic route/storage state.
+   Need from you: the theme set, and the route/storage state when the toggle is custom.
+7. Capture language/locale — the browser context and `manifest.json` record it per capture:
+   7.1 `--locale en-US`
+   7.2 `--locale ar-EG`
+   Need from you: the locale, or confirmation of the default.
+8. Reviewer identity/window — the fresh chat session that judges the images.
+   Need from you: which model or window reviews.
+9. **Criteria**: propose 3–5 for this page, each with a one-line meaning of success. Get agreement. Frozen for the whole climb.
+   Need from you: agreement on the criteria.
+10. **Budget**: 4 rounds by default.
+```
+
+### Rules for the gate
+
+- Never merge two options into one line, never reword an option, never change the order,
+  never drop the numbering, and never add an option that is not in the template.
+- Keep the option names exactly as written: `desktop`, `mobile`, `tablet`, `light`, `dark`,
+  `en-US`, `ar-EG`.
+- A `Need from you:` line appears only where the answer is the user's. Anything the agent
+  does itself (starting the dev server, installing Playwright, capturing, linting, running
+  `hc`, writing the run directory) is never put on the user.
+- If the user answers some items and not others, ask again only for the missing ones, under
+  their original numbers.
+
+### Self-check before sending
+
+All five must hold. If one fails, do not patch the text by hand: paste the template again.
+
+1. Every option sits on its own line.
+2. Every option carries its number from the template.
+3. No two options share a line.
+4. No `Need from you:` line asks for something the agent does itself.
+5. The option names match the template exactly.
+
+Then:
+
+```sh
+run=".web-hillclimb/<page>"
+python3 <skill-dir>/scripts/hillclimb.py plan "$run" --screen "<page>" --url "http://localhost:3000/<route>" \
+  --criteria "visual-hierarchy,responsive-layout,readability" --viewports desktop,mobile --themes light,dark --locale en-US --rounds 4
+```
 
 The review chat must be fresh for every pass, receive images and prompt only, and never receive source code, diffs, round numbers, or hints. Confirm captures contain no private or production data.
 

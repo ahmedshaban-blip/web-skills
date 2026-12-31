@@ -27,3 +27,8 @@ Below that, declare it.
 
 | Skill | Rule that left | Where it went | Why | Date |
 | --- | --- | --- | --- | --- |
+| `web-hillclimb` | The URL/route, page and states to review (empty, loading, error, RTL if supported, plus any Modals, Drawers, Dropdowns, or Tabs inside the page), exclusions, and the user's complaint. | the gate template in `SKILL.md` (`### Send the gate exactly as written`), items 1-4 | the setup question is now a numbered line in a verbatim template the agent pastes unchanged | 2026-12-31 |
+| `web-hillclimb` | Target viewports: defaults are Chromium `desktop` (1440×900) and `mobile` (390×844); `tablet` (768×1024) is available. Keep these fixed through the climb. | the gate template, item 5 (`5.1`-`5.3`) | same options, now one numbered line each | 2026-12-31 |
+| `web-hillclimb` | Theme behavior: CSS `prefers-color-scheme` (`light,dark`). Custom in-app toggles may need a deterministic route/storage state. | the gate template, item 6 (`6.1`-`6.2`) | same options, now one numbered line each | 2026-12-31 |
+| `web-hillclimb` | Capture language/locale (`--locale en-US`, `--locale ar-EG`); the browser context and `manifest.json` record it per capture. | the gate template, item 7 (`7.1`-`7.2`) | same options, now one numbered line each | 2026-12-31 |
+| `web-hillclimb` | Reviewer identity/window, 3–5 criteria with concrete success definitions, and a budget (4 rounds by default). | the gate template, items 8-10 | the three questions stay, each on its own numbered line | 2026-12-31 |
