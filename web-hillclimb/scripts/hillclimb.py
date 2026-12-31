@@ -307,8 +307,16 @@ def cmd_plan(args):
     cfg_path = os.path.join(root, "config.json")
     themes = parse_themes(getattr(args, "themes", None))
     viewports = parse_viewports(getattr(args, "viewports", None))
+    reviewer_mode = getattr(args, "reviewer_mode", None)
+    subagent_model = getattr(args, "subagent_model", None)
     if os.path.exists(cfg_path):
         cfg = load(cfg_path)
+        if reviewer_mode:
+            cfg["reviewer_mode"] = reviewer_mode
+        if subagent_model is not None:
+            cfg["subagent_model"] = subagent_model
+        if "reviewer_mode" not in cfg:
+            cfg["reviewer_mode"] = "manual"
         if getattr(args, "themes", None):
             cfg["themes"] = themes
         if getattr(args, "viewports", None):
@@ -339,7 +347,15 @@ def cmd_plan(args):
             "states": [],
             "settled": [],
             "created": now(),
-            "reviewer": "external vision pass, fresh chat, one per round",
+            "reviewer_mode": reviewer_mode or "manual",
+            "subagent_model": subagent_model or ("pro" if (reviewer_mode or "manual") == "subagent" else ""),
+            "reviewer": (
+                f"isolated subagent ({subagent_model or 'pro'}), fresh session, images + prompt only"
+                if (reviewer_mode or "manual") == "subagent"
+                else "vision API judge, one automated call per round"
+                if (reviewer_mode or "manual") == "api"
+                else "external vision pass, fresh chat, one per round"
+            ),
             "src": getattr(args, "src", None),
             "settle_ms": getattr(args, "settle_ms", None) or 900,
             "scroll": getattr(args, "scroll", None) or 0,
@@ -351,6 +367,18 @@ def cmd_plan(args):
     print(f"criteria : {', '.join(cfg['criteria']) or '(not set yet)'}")
     print(f"themes   : {', '.join(cfg.get('themes', DEFAULT_THEMES))}")
     print(f"viewports: {', '.join(cfg.get('viewports', DEFAULT_VIEWPORTS))}")
+    rm = cfg.get("reviewer_mode") or "manual"
+    sm = cfg.get("subagent_model") or ""
+    if rm == "subagent":
+        print("reviewer : subagent" + (f" (model: {sm})" if sm else ""))
+    elif rm == "api":
+        detected = _detect_api_providers()
+        print("reviewer : api" + (
+            f" (provider: {detected[0][0]} via {detected[0][1]})" if detected
+            else " (no key set yet: GEMINI_API_KEY, OPENAI_API_KEY or OPENROUTER_API_KEY)"
+        ))
+    else:
+        print(f"reviewer : {rm}")
     print(f"states   : {len(cfg.get('states') or [])} interactive state(s)")
     print(f"budget   : {cfg['rounds']} rounds")
     print(f"shots go : {os.path.join(root, 'shots')}/<label>/<theme>/<viewport>.png")
@@ -561,6 +589,12 @@ def cmd_discover(args):
     print(f"  {add_hint}")
 
 
+_DESTRUCTIVE_LABEL_RE = re.compile(
+    r"\b(delete|remove|logout|log\s*out|sign\s*out|erase|destroy|deactivate|wipe)\b|حذف|تسجيل\s*الخروج|خروج",
+    re.I,
+)
+
+
 def cmd_state(args):
     root = args.run_dir
     cfg_path = os.path.join(root, "config.json")
@@ -638,6 +672,21 @@ def cmd_state(args):
             target = args.text.strip()
         else:
             die("state add needs one of: --pick N, --testid \"id\", --selector \"css\", or --text \"Label\"")
+
+        # 0-token safety guard for destructive-looking labels (Delete, Logout, Sign Out, ...)
+        if _DESTRUCTIVE_LABEL_RE.search(str(target or "")):
+            if reset in ("none", "click_again"):
+                die(
+                    f"safety block: '{target}' looks destructive; --reset '{reset}' is forbidden. "
+                    "Only automate it when it opens a safe confirmation dialog, and pass --reset escape "
+                    "or --reset \"click:<cancel selector>\" so the confirm button is never clicked."
+                )
+            print(
+                f"SAFETY NOTE: '{target}' matched a destructive keyword - make sure it opens a "
+                f"confirmation dialog first (the state is closed with reset={reset}; the confirm "
+                "button is never clicked).",
+                file=sys.stderr,
+            )
 
         entry = {
             "name": slug,
@@ -1300,6 +1349,43 @@ ORCH_FAMILY = {
 }
 
 
+REVIEWER_MODES = ("manual", "api", "subagent")
+
+# The order the skill prefers when more than one vision key is set.
+API_PROVIDER_ENV = (
+    ("gemini", "GEMINI_API_KEY"),
+    ("openai", "OPENAI_API_KEY"),
+    ("openrouter", "OPENROUTER_API_KEY"),
+)
+
+
+def _detect_api_providers():
+    """(provider, env var) for every vision key that is set, in the order the skill prefers them."""
+    return [(provider, var) for provider, var in API_PROVIDER_ENV if os.environ.get(var)]
+
+
+def _resolve_api_provider(explicit):
+    """Provider for reviewer_mode=api: --api wins, else whichever API key is in the environment.
+
+    reviewer_mode=api must never degrade into a mode that silently does nothing: with no key and no
+    --api it stops with an actionable message instead of printing the manual paste instructions.
+    """
+    if explicit:
+        return explicit
+    detected = _detect_api_providers()
+    if not detected:
+        die("reviewer_mode=api needs a vision API key: set GEMINI_API_KEY, OPENAI_API_KEY or "
+            "OPENROUTER_API_KEY, pass --api gemini|openai|openrouter, or switch to "
+            "--reviewer-mode manual|subagent. Nothing was captured or judged.")
+    provider, env_var = detected[0]
+    if len(detected) > 1:
+        others = ", ".join(name for _, name in detected)
+        print(f"reviewer_mode api: several keys are set ({others}); using {provider} ({env_var}). "
+              "Pass --api to pick another.")
+    else:
+        print(f"reviewer_mode api: using {provider} ({env_var}).")
+    return provider
+
 def _call_vision_api(provider, prompt_text, image_entries, model=None, api_url=None):
     provider = provider.lower()
     orch = os.environ.get("HILLCLIMB_ORCHESTRATOR", "").strip().lower()
@@ -1656,6 +1742,33 @@ def _format_action(cmd):
     )
 
 
+def _format_subagent_action(root, label, is_compare, subagent_model):
+    """The machine-friendly block a reviewer_mode=subagent run prints instead of the paste instructions."""
+    prompt_file = os.path.join(rd(root, label), "prompt-compare.md" if is_compare else "prompt.md")
+    reply_file = os.path.join(rd(root, label),
+                              "subagent-compare-reply.json" if is_compare else "subagent-reply.json")
+    upload_dir = os.path.abspath(os.path.join(root, "upload", label))
+    finish_cmd = nxt("finish", root, f"{label} --compare {reply_file}" if is_compare else f"{label} {reply_file}")
+    lines = [
+        f"\n{_bold('--- SUBAGENT REVIEWER DISPATCH (isolated fresh session) ---')}",
+        "  reviewer_mode  : subagent",
+        f"  subagent_model : {subagent_model or 'pro'}",
+        f"  prompt_file    : {prompt_file}",
+    ]
+    if is_compare:
+        lines.append(f"  folder_A       : {os.path.join(upload_dir, 'A')}")
+        lines.append(f"  folder_B       : {os.path.join(upload_dir, 'B')}")
+    else:
+        lines.append(f"  images_dir     : {upload_dir}")
+    lines.extend([
+        f"  save_reply_to  : {reply_file}",
+        "  isolation_rule : fresh subagent per pass; pass ONLY prompt_file + image paths "
+        "(NO code, NO diff, NO round number, NO hints).",
+        f"  then           : {_bold(finish_cmd)}\n",
+    ])
+    return "\n".join(lines)
+
+
 def cmd_start(args):
     root = args.run_dir
     cfg_path = os.path.join(root, "config.json")
@@ -1670,6 +1783,8 @@ def cmd_start(args):
             full_page=args.full_page, locale=getattr(args, "locale", None),
             src=getattr(args, "src", None), settle_ms=getattr(args, "settle_ms", None),
             scroll=getattr(args, "scroll", None),
+            reviewer_mode=getattr(args, "reviewer_mode", None),
+            subagent_model=getattr(args, "subagent_model", None),
         ))
         print()
     else:
@@ -1689,8 +1804,21 @@ def cmd_start(args):
         if args.full_page and not cfg.get("full_page"):
             cfg["full_page"] = True
             changed = True
+        if getattr(args, "reviewer_mode", None):
+            cfg["reviewer_mode"] = args.reviewer_mode
+            changed = True
+        if getattr(args, "subagent_model", None) is not None:
+            cfg["subagent_model"] = args.subagent_model
+            changed = True
         if changed:
             dump(cfg_path, cfg)
+
+    cfg = load(cfg_path, {})
+    eff_reviewer_mode = getattr(args, "reviewer_mode", None) or cfg.get("reviewer_mode") or "manual"
+    api_provider = getattr(args, "api", None)
+    if eff_reviewer_mode == "api":
+        api_provider = _resolve_api_provider(api_provider)
+    eff_subagent_model = getattr(args, "subagent_model", None) or cfg.get("subagent_model") or "pro"
 
     label = str(label_hint or pick_label(root))
     is_final = label == "final"
@@ -1718,7 +1846,7 @@ def cmd_start(args):
         ))
     print()
 
-    no_clip = args.no_clip or bool(args.api)
+    no_clip = args.no_clip or bool(api_provider) or (eff_reviewer_mode in ("subagent", "api"))
     all_states = bool(getattr(args, "all_states", False))
     strict_delta = bool(getattr(args, "strict_delta", False))
 
@@ -1732,8 +1860,11 @@ def cmd_start(args):
             run_dir=root, label=label, compare=kept, no_clip=no_clip,
             all_states=all_states, strict_delta=strict_delta,
         ))
-        if args.api:
-            _run_api_compare(root, label, kept, args.api, args.api_model, args.api_url, fast=True)
+        if api_provider:
+            _run_api_compare(root, label, kept, api_provider, args.api_model, args.api_url, fast=True)
+            return
+        if eff_reviewer_mode == "subagent":
+            print(_format_subagent_action(root, label, True, eff_subagent_model))
             return
         print(_format_action(f"{nxt('finish', root, f'{label} --compare --clip')}"))
         return
@@ -1747,21 +1878,24 @@ def cmd_start(args):
         run_dir=root, label=label, compare=None, no_clip=no_clip,
         shots_label=shots_label, all_states=all_states, strict_delta=strict_delta,
     ))
-    if args.api:
+    if api_provider:
         prompt_path = os.path.join(rd(root, label), "prompt.md")
         prompt_text = open(prompt_path, encoding="utf-8").read()
         imgs = [(rel, full) for rel, full in _collect_images(os.path.join(root, "upload", label))]
-        print(f"\ncalling {args.api} vision API ({len(imgs)} image(s))...")
-        reply_text = _call_vision_api(args.api, prompt_text, imgs, args.api_model, args.api_url)
+        print(f"\ncalling {api_provider} vision API ({len(imgs)} image(s))...")
+        reply_text = _call_vision_api(api_provider, prompt_text, imgs, args.api_model, args.api_url)
         reply_file = os.path.join(rd(root, label), "api-reply.txt")
         open(reply_file, "w", encoding="utf-8").write(reply_text)
         cmd_finish(argparse.Namespace(
             run_dir=root, label=label, reply=reply_file, compare=None, clip=False,
-            kept=args.kept, fast=False, api=args.api, api_model=args.api_model, api_url=args.api_url,
+            kept=args.kept, fast=False, api=api_provider, api_model=args.api_model, api_url=args.api_url,
             no_clip=True, all_states=all_states, strict_delta=strict_delta,
         ))
         return
 
+    if eff_reviewer_mode == "subagent":
+        print(_format_subagent_action(root, label, False, eff_subagent_model))
+        return
     print(_format_action(f"{nxt('finish', root, f'{label} --clip')}"))
 
 
@@ -3311,6 +3445,9 @@ def main():
     s.add_argument("--url"); s.add_argument("--wait-selector"); s.add_argument("--viewports")
     s.add_argument("--rounds", type=int, default=4); s.add_argument("--themes"); s.add_argument("--full-page", action="store_true")
     s.add_argument("--locale", help="browser locale, e.g. en-US or ar-EG; recorded in manifest.json")
+    s.add_argument("--reviewer-mode", choices=["manual", "api", "subagent"],
+                   help="who judges the images: manual paste, an automated vision API call, or an isolated subagent")
+    s.add_argument("--subagent-model", help="model for the isolated subagent reviewer (e.g. pro, flash, inherit)")
     s.add_argument("--src", help="source folder the timed-navigation detection indexes (default: src, app, pages)")
     s.add_argument("--settle-ms", type=int, help="milliseconds to wait for the page to settle before a shot (default: 900)")
     s.add_argument("--scroll", type=int, help="extra viewport slices to capture down the page (0 = top viewport only)")
@@ -3378,6 +3515,9 @@ def main():
     s.add_argument("--strict-delta", action="store_true", help="upload changed captures only without base viewport context")
     s.add_argument("--all-states", action="store_true", help="upload all captures even if unchanged")
     s.add_argument("--no-clip", action="store_true", help="do not copy prompt to clipboard")
+    s.add_argument("--reviewer-mode", choices=["manual", "api", "subagent"],
+                   help="who judges the images: manual paste, an automated vision API call, or an isolated subagent")
+    s.add_argument("--subagent-model", help="override the isolated subagent reviewer model (e.g. pro, flash)")
     s.add_argument("--lint-path", help="path the free web design lint scans (default: src)")
     s.add_argument("--strict", action="store_true", help="abort before capture while lint finds a suspect")
     s.add_argument("--api", choices=["gemini", "openai", "openrouter"], help="optional automated vision API call")
