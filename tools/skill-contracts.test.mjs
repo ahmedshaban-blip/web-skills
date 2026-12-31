@@ -181,3 +181,20 @@ test('clean-arch-react: the boundary check and the build are commands', () => {
 test('clean-arch-react: lessons is a step', () => {
   assert.match(read('clean-arch-react'), /\*\*0\. Lessons first\.\*\*/);
 });
+
+test('clean-arch-nextjs: the gate stops, the plan lives in the project, approval is defined', () => {
+  const text = read('clean-arch-nextjs');
+  assert.match(text, /\*\*0\. Lessons first\.\*\*/);
+  assert.match(text, /The router this skill used to defer to is not in this repository/);
+  assert.doesNotMatch(text, /\[clean-arch-router\]\(/);
+  assert.match(text, /plans\/<feature>-clean-arch\.md` inside the project, committed with it/);
+  assert.match(text, /An unattended run never approves its own plan/);
+});
+
+test('clean-arch-nextjs: the server and client boundary is checked by commands', () => {
+  const text = read('clean-arch-nextjs');
+  assert.match(text, /The check is three commands, not an impression/);
+  assert.match(text, /a `'use client'` file importing a server-only module is a build error waiting/);
+  assert.match(text, /npx next build/);
+  assert.match(text, /### 6\. Verify the build, not only the shape/);
+});
