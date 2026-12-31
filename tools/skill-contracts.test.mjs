@@ -300,3 +300,11 @@ test('frontend-design: the plan has a file, the floor has numbers, the scanner r
   assert.match(text, /node \.\.\/avoid-ai-design\/scripts\/detect\.mjs/);
   assert.match(text, /`DELIVERED` with the plan path and the scan result, or `HELD`/);
 });
+
+test('web-pilot: a Chrome on the machine drives the page, and a stale bridge restarts itself', () => {
+  const bridge = fs.readFileSync(path.join(root, 'web-pilot', 'scripts', 'wp_bridge.mjs'), 'utf8');
+  assert.ok(bridge.includes("channel: 'chrome'"), 'the bridge no longer falls back to the installed Chrome');
+  assert.ok(bridge.includes('CHROME_PATH'), 'CHROME_PATH is not honoured');
+  const pilot = fs.readFileSync(path.join(root, 'web-pilot', 'scripts', 'web_pilot.py'), 'utf8');
+  assert.ok(pilot.includes('daemon_stamp_matches'), 'a bridge daemon started from an older copy is never restarted');
+});

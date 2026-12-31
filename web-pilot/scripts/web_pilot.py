@@ -183,11 +183,20 @@ def read_daemon():
         return 0, 0
 
 
+def bridge_stamp():
+    """The bridge file's identity: a daemon started from an older copy must not serve."""
+    try:
+        st = os.stat(BRIDGE)
+        return "%d.%d" % (int(st.st_mtime), st.st_size)
+    except OSError:
+        return ""
+
+
 def write_daemon(port, pid):
     p = daemon_file()
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as f:
-        json.dump({"port": port, "pid": pid}, f)
+        json.dump({"port": port, "pid": pid, "bridge": bridge_stamp()}, f)
 
 
 def http_json(url, payload=None, timeout=5):
@@ -237,8 +246,22 @@ def start_daemon():
 def ensure_daemon():
     port, _ = read_daemon()
     if ping(port):
-        return port
+        if daemon_stamp_matches():
+            return port
+        # The bridge changed under a running daemon, so every call answers with the
+        # old code's error and nothing in the output says why. Restart it instead.
+        stop_daemon()
     return start_daemon()
+
+
+def daemon_stamp_matches():
+    try:
+        with open(daemon_file(), encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return True
+    stored = doc.get("bridge")
+    return not stored or stored == bridge_stamp()
 
 
 def stop_daemon():
