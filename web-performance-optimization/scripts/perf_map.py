@@ -8,6 +8,7 @@ Usage: perf_map.py [--root .] [--out FILE]
 """
 import argparse
 import json
+import os
 import re
 from pathlib import Path
 
@@ -59,6 +60,15 @@ def next_pages(root, flavour):
     return out
 
 
+PAGE_WORDS = {"page", "screen", "view"}
+
+
+def stem_words(stem):
+    """Split a file name into whole words: ProductPage, product-page and product_page agree."""
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", stem)
+    return [word.lower() for word in re.split(r"[^A-Za-z0-9]+", spaced) if word]
+
+
 def flat_pages(root, framework):
     out = []
     for path in walk(root):
@@ -67,9 +77,46 @@ def flat_pages(root, framework):
             out.append(("/" if rel == "index.html" else "/" + rel[:-5], path))
         elif framework == "react" and path.suffix != ".css" and (
                 path.parent.name.lower() in {"pages", "routes", "views", "screens"}
-                or path.stem.lower().endswith(("page", "screen", "view"))):
+                or PAGE_WORDS & set(stem_words(path.stem))):
             out.append(("", path))
+    if framework == "react" and not out:
+        entry = app_entry(root)
+        if entry is not None:
+            out.append(("/", entry))
     return out
+
+
+MOUNT_RE = re.compile(r"createRoot\s*\(|hydrateRoot\s*\(|ReactDOM\.render\s*\(")
+
+
+def app_entry(root):
+    """The file a client-rendered app mounts: its root component.
+
+    A Vite or CRA app has no route files, so the map found no page at all and a
+    one-page audit had nothing to read. index.html mounts a module, that module
+    imports the root component, and that component is the page.
+    """
+    html = root / "index.html"
+    candidates = [root / "src" / "main.jsx", root / "src" / "main.tsx", root / "src" / "index.jsx",
+                  root / "src" / "index.tsx", root / "src" / "main.js", root / "src" / "index.js"]
+    if html.is_file():
+        text = html.read_text(encoding="utf-8", errors="ignore")
+        for match in re.finditer(r"""src=["']/?([^"']+\.(?:jsx?|tsx?))["']""", text):
+            candidates.insert(0, root / match.group(1))
+    for candidate in candidates:
+        if not candidate.is_file():
+            continue
+        body = candidate.read_text(encoding="utf-8", errors="ignore")
+        if not MOUNT_RE.search(body):
+            continue
+        for match in re.finditer(r"""import\s+\w+\s+from\s+["'](\./[^"']+)["']""", body):
+            target = Path(os.path.normpath(str(candidate.parent / match.group(1))))
+            for suffix in ("", ".jsx", ".tsx", ".js", ".ts"):
+                resolved = Path(str(target) + suffix)
+                if resolved.is_file():
+                    return resolved
+        return candidate
+    return None
 
 
 def strategy(text, framework):

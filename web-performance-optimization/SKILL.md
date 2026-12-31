@@ -40,6 +40,8 @@ Run the script once, from the project root:
 
 It returns compact JSON: the framework and router, the versions it read from the manifest, the pages with their route, file, line count, rendering strategy and flags, the site-level files, the signals it found per file with the case each feeds, and the counts. Do not grep for pages or routes afterwards: the map is the inventory.
 
+A client-rendered app has no route files, so for a Vite or CRA project the map reports the root component its entry mounts as the one page: `index.html` names the module, the module calls `createRoot`, and the component it imports is the page. When the map reports one page that is the root component, that is the app, not a missing route. Folders that hold tool output rather than source are skipped (`.agent`, `.perf`, `.claude`, `.cursor`), so a preview a previous step generated is never mistaken for the app's page. A file name only counts as a page when the word is whole: `ProductPage.tsx` and `product-page.tsx` are pages, `Review.tsx` and `Overview.tsx` are not.
+
 Then write one scratch file, `.perf/run.json`, with the map, the scope, the profile the numbers will be measured at, and every threshold you read from the official source in this run (`vitals.md`). Every later step reads that file instead of going back to the code, so each file is read once in the whole run.
 
 **Done when**: the map exists, the scratch file exists, and the profile is named.
