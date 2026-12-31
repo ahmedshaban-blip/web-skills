@@ -10,6 +10,21 @@ metadata:
 # Vercel React Best Practices
 Before work, read [lessons.md](lessons.md), and `lessons.local.md` if it exists. Write every new lesson to `lessons.local.md`; the rules are in [LESSONS.md](../LESSONS.md).
 
+**0. Lessons first.** Read `lessons.md` and `lessons.local.md` if it exists before anything else, and write every new lesson to `lessons.local.md` in the shape [LESSONS.md](../LESSONS.md) gives.
+
+**1. Rules first.** Read the project's own rules when it has them (`AGENTS.md`, `CLAUDE.md`, `docs/`). Where the project already states a rule that matches one below, the project's wording wins and its own file is the citation.
+
+**2. Shape first.** Before opening a single rule file, name the project shape in one line, because most of this pack is Next.js only:
+
+| Shape | Categories that apply |
+| --- | --- |
+| Vite, CRA or any client-only React SPA | 1, 2, 4, 5, 6, 7, 8. Skip every `server-` rule. |
+| Next.js App Router with RSC | all eight |
+| Next.js Pages Router | all except the RSC-only ones (`server-cache-react`, `server-serialization`, `server-after-nonblocking`) |
+| React Native or a non-web renderer | 5, 7, 8 |
+
+Then open only the rule files whose category survived the filter. Opening all 72 costs more than the review.
+
 Comprehensive performance optimization guide for React and Next.js applications, maintained by Vercel. Contains 70 rules across 8 categories, prioritized by impact to guide automated refactoring and code generation.
 
 ## When to Apply
@@ -132,7 +147,7 @@ Reference these guidelines when:
 
 ## How to Use
 
-Read individual rule files for detailed explanations and code examples:
+Read individual rule files for detailed explanations and code examples, after the shape filter above:
 
 ```
 rules/async-parallel.md
@@ -144,6 +159,27 @@ Each rule file contains:
 - Incorrect code example with explanation
 - Correct code example with explanation
 - Additional context and references
+
+## Applying a rule to a project that is not Next.js
+
+Several rules name a Next.js API. Translate before you recommend:
+
+| Rule says | In a Vite or CRA app |
+| --- | --- |
+| `next/dynamic` for a heavy component | `React.lazy` plus `Suspense`, or a dynamic `import()` inside the handler |
+| `React.cache()` for per-request dedup | not available; use a module-level `Map` keyed by the request, or a query library |
+| `after()` for non-blocking work | `requestIdleCallback`, or a `setTimeout` after the paint |
+| route-level `loading.tsx` | a Suspense boundary around the route element |
+
+A rule that has no equivalent in the project's shape is reported as `not applicable`, with the reason, not as a finding.
+
+## Output
+
+1. The shape line and the categories that survived the filter.
+2. Findings, ordered by the `impact:` the rule file carries, each with the rule id, `path:line`, the evidence, and the smallest change that satisfies it.
+3. A rule that conflicts with the project's own convention is reported as a conflict with both citations, not applied silently.
+4. Verification after applying: the project's own lint, typecheck, test and build commands, and the result of each.
+5. When `.agent/react-performance-testing/` or `.agent/web-performance-optimization/` already holds a report on this project, read it first and cite it instead of filing the same line twice.
 
 ## Full Compiled Document
 

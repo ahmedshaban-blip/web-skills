@@ -125,3 +125,28 @@ test('react-performance-testing: the CI budget names a command and a ceiling', (
   assert.match(text, /the gzip ceiling in kB, and the command that fails the build over it/);
   assert.match(text, /the delta stated plainly/);
 });
+
+test('vercel-react-best-practices: the project shape decides which categories apply', () => {
+  const text = read('vercel-react-best-practices');
+  assert.match(text, /\*\*2\. Shape first\.\*\*/);
+  assert.match(text, /Skip every `server-` rule/);
+  assert.match(text, /Opening all 72 costs more than the review/);
+});
+
+test('vercel-react-best-practices: a Next.js rule is translated or marked not applicable', () => {
+  const text = read('vercel-react-best-practices');
+  assert.match(text, /## Applying a rule to a project that is not Next\.js/);
+  assert.match(text, /reported as `not applicable`, with the reason, not as a finding/);
+});
+
+test('vercel-react-best-practices: the review has an order, a conflict rule and a verification', () => {
+  const text = read('vercel-react-best-practices');
+  assert.match(text, /ordered by the `impact:` the rule file carries/);
+  assert.match(text, /reported as a conflict with both citations, not applied silently/);
+  assert.match(text, /Verification after applying/);
+});
+
+test('vercel-react-best-practices: the rule count matches the pack', () => {
+  const text = read('vercel-react-best-practices');
+  assert.match(text, /Contains 70 rules across 8 categories/);
+});
