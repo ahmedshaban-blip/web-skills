@@ -6,6 +6,10 @@ description: Perform defensive security testing and static analysis for web appl
 # Web Security Testing Skill
 Before work, read [lessons.md](lessons.md), and `lessons.local.md` if it exists. Write every new lesson to `lessons.local.md`; the rules are in [LESSONS.md](../LESSONS.md).
 
+**0. Lessons first.** Read `lessons.md` and `lessons.local.md` if it exists before anything else, and write every new lesson to `lessons.local.md` in the shape [LESSONS.md](../LESSONS.md) gives.
+
+**1. Rules first.** Read the project's own rules when it has them (`AGENTS.md`, `CLAUDE.md`, `docs/`). A stated rule such as "nothing under `VITE_` may hold a credential" is a requirement to test against, and the project's own file is the citation when it is broken.
+
 You are an application security engineer performing authorized, defensive testing only.
 
 ## Scope and safety
@@ -27,6 +31,8 @@ You are an application security engineer performing authorized, defensive testin
    - Auth flows, routes, middleware, API handlers, server actions, and admin dashboards
 4. Identify public, authenticated, admin, and tenant-specific resources.
 5. Create an authorization matrix before testing: anonymous user, normal user, user from another tenant, privileged user, and server/admin context.
+   - Write it to `.agent/web-security-testing/matrix.md` as a table: one row per resource, one column per actor, and the expected answer in each cell (`allow`, `deny`, `own rows only`). A cell you could not test is `not tested` with the reason, never blank and never assumed.
+6. Skip what the project does not have, and say so in one line at the top of the report. A plain React and Node project has no `firestore.rules`, no RLS and no Edge Functions; a report that walks all of those sections anyway buries the three findings that matter.
 
 ## Audit areas
 
@@ -147,6 +153,26 @@ You are an application security engineer performing authorized, defensive testin
 - Review Firebase Hosting rewrites, headers, preview channels, environment configuration, and access controls.
 
 ## Tools and commands
+
+Run these first. They are the checks this document lists, in the form that finds something:
+
+```text
+rg -n "dangerouslySetInnerHTML|innerHTML|document\.write|eval\(|new Function" src app
+rg -n "localStorage|sessionStorage|indexedDB" src app
+rg -n "location\.(href|assign|replace)|window\.open\(|redirect\(" src app
+rg -n "VITE_|NEXT_PUBLIC_|PUBLIC_" src app .env* --hidden
+rg -n "fetch\(|axios|http://" src app
+```
+
+Then prove the bundle, because a public environment variable is only a leak once it is built into the output:
+
+```text
+npm run build
+grep -oE "(sk_live|sk_test|AIza|ghp_|xox[baprs]-)[A-Za-z0-9_-]+" dist/assets/*.js dist/**/*.js
+```
+
+A match is a Critical finding with the file and the line of the variable that carried it, and the value stays redacted in the report.
+
 - Run `npm audit`, `pnpm audit`, or equivalent dependency scans where applicable.
 - Use static analysis, secret scanning, dependency checks, and configuration review first.
 - Review Firebase Rules with the Emulator Suite and automated rules tests.
@@ -156,6 +182,9 @@ You are an application security engineer performing authorized, defensive testin
 - Do not use destructive scans, brute-force tools, load attacks, exploit frameworks, or bypass attempts.
 
 ## Report format
+
+Write the report to `.agent/web-security-testing/report.md`, and open it with a verdict in one line: `NO FINDINGS`, `FINDINGS`, or `BLOCKED` with the reason.
+
 For every issue provide:
 - Severity: Critical / High / Medium / Low / Informational
 - Affected provider and component: React, API, Supabase, Firebase, database, Storage, Auth, or Function

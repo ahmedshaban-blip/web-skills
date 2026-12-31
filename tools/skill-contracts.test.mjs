@@ -198,3 +198,34 @@ test('clean-arch-nextjs: the server and client boundary is checked by commands',
   assert.match(text, /npx next build/);
   assert.match(text, /### 6\. Verify the build, not only the shape/);
 });
+
+test('web-security-testing: lessons and the project rules are steps', () => {
+  const text = read('web-security-testing');
+  assert.match(text, /\*\*0\. Lessons first\.\*\*/);
+  assert.match(text, /\*\*1\. Rules first\.\*\*/);
+});
+
+test('web-security-testing: the listed checks have commands, and the bundle is proved', () => {
+  const text = read('web-security-testing');
+  assert.match(text, /dangerouslySetInnerHTML\|innerHTML\|document\\\.write/);
+  assert.match(text, /grep -oE "\\(sk_live\|sk_test\|AIza\|ghp_\|xox\[baprs\]-\\)/);
+  assert.match(text, /a public environment variable is only a leak once it is built into the output/);
+});
+
+test('web-security-testing: the authorization matrix has a file and a shape', () => {
+  const text = read('web-security-testing');
+  assert.match(text, /\.agent\/web-security-testing\/matrix\.md/);
+  assert.match(text, /never blank and never assumed/);
+});
+
+test('web-security-testing: a section the project has nothing for is skipped out loud', () => {
+  const text = read('web-security-testing');
+  assert.match(text, /Skip what the project does not have, and say so in one line/);
+  assert.match(text, /buries the three findings that matter/);
+});
+
+test('web-security-testing: the report has a path and a verdict', () => {
+  const text = read('web-security-testing');
+  assert.match(text, /\.agent\/web-security-testing\/report\.md/);
+  assert.match(text, /`NO FINDINGS`, `FINDINGS`, or `BLOCKED`/);
+});
