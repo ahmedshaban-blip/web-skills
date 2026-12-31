@@ -433,7 +433,14 @@ def cmd_settle(args):
 
 _PLAYWRIGHT_DISCOVER = r"""const { chromium } = await import('playwright');
 const cfg = JSON.parse(process.argv[1]);
-const browser = await chromium.launch({ headless: true });
+const launchOptions = { headless: true };
+if (process.env.CHROME_PATH) launchOptions.executablePath = process.env.CHROME_PATH;
+const browser = await chromium.launch(launchOptions).catch((error) => {
+  // A Chrome already on the machine is a browser: the downloaded Chromium is not the
+  // only way to capture a page, and asking for it again fails on a box that has one.
+  if (!launchOptions.executablePath) return chromium.launch({ headless: true, channel: 'chrome' });
+  throw error;
+});
 try {
   const context = await browser.newContext({
     viewport: { width: cfg.width, height: cfg.height },
@@ -570,6 +577,8 @@ def cmd_discover(args):
             details = (proc.stderr or proc.stdout).strip()
             if "Cannot find package 'playwright'" in details or "ERR_MODULE_NOT_FOUND" in details:
                 die("Playwright not found in this project. Run `npm install -D playwright && npx playwright install chromium`.")
+            if NO_BROWSER.search(details):
+                die(NO_BROWSER_MESSAGE)
             die("Playwright discovery failed:\n" + details)
         payload = json.loads(proc.stdout.strip().splitlines()[-1])
         vp = payload.get("viewport") or [vw, vh]
@@ -964,7 +973,14 @@ async function guardedShot(page, cdp, opts, label) {
   return true;
 }
 
-const browser = await chromium.launch({ headless: true });
+const launchOptions = { headless: true };
+if (process.env.CHROME_PATH) launchOptions.executablePath = process.env.CHROME_PATH;
+const browser = await chromium.launch(launchOptions).catch((error) => {
+  // A Chrome already on the machine is a browser: the downloaded Chromium is not the
+  // only way to capture a page, and asking for it again fails on a box that has one.
+  if (!launchOptions.executablePath) return chromium.launch({ headless: true, channel: 'chrome' });
+  throw error;
+});
 const captured = [];
 const probes = [];
 const motion = { mode: cfg.motionMode || 'off', frames: [], video: '' };
@@ -1248,6 +1264,12 @@ def _capture_options(root, label, url, themes, viewports, states, wait_selector,
     }
 
 
+NO_BROWSER = re.compile(r"Executable doesn't exist|npx playwright install|browserType.launch", re.I)
+NO_BROWSER_MESSAGE = (
+    "no browser for playwright. Either download one (`npx playwright install chromium`) or point it at a "
+    "Chrome already on the machine: CHROME_PATH=/usr/bin/google-chrome. The capture tries CHROME_PATH first, "
+    "then playwright's own channel: 'chrome', then the downloaded Chromium.")
+
 def _run_playwright_capture(options):
     """Run the embedded Playwright script. Returns the manifest it printed: captures, second frames, page errors."""
     if not shutil.which("node"):
@@ -1270,6 +1292,8 @@ def _run_playwright_capture(options):
         details = (proc.stderr or proc.stdout).strip()
         if "Cannot find package 'playwright'" in details or "ERR_MODULE_NOT_FOUND" in details:
             die("Playwright package not found from this project. Run `npm install -D playwright && npx playwright install chromium`.")
+        if NO_BROWSER.search(details):
+            die(NO_BROWSER_MESSAGE)
         die("Playwright capture failed:\n" + details)
     if proc.stderr.strip():
         print(proc.stderr.strip(), file=sys.stderr)

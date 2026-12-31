@@ -300,3 +300,11 @@ test('frontend-design: the plan has a file, the floor has numbers, the scanner r
   assert.match(text, /node \.\.\/avoid-ai-design\/scripts\/detect\.mjs/);
   assert.match(text, /`DELIVERED` with the plan path and the scan result, or `HELD`/);
 });
+
+test('web-hillclimb: a Chrome already on the machine captures, and a missing browser is one line', () => {
+  const script = fs.readFileSync(path.join(root, 'web-hillclimb', 'scripts', 'hillclimb.py'), 'utf8');
+  assert.equal((script.match(/chromium\.launch\(\{ headless: true, channel: 'chrome' \}\)/g) || []).length, 2,
+    'both launch sites must try the installed Chrome');
+  assert.ok(script.includes('NO_BROWSER_MESSAGE'), 'a missing browser is not turned into an actionable line');
+  assert.ok(script.includes('CHROME_PATH'), 'CHROME_PATH is not honoured');
+});
