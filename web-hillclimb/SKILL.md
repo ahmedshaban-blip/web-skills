@@ -51,8 +51,13 @@ Setup — answer these together, and nothing is captured or edited until they ar
    7.1 `--locale en-US`
    7.2 `--locale ar-EG`
    Need from you: the locale, or confirmation of the default.
-8. Reviewer identity/window — the fresh chat session that judges the images.
-   Need from you: which model or window reviews.
+8. Reviewer — who judges the images, and how its reply comes back. Choose one:
+   8.1 `manual` (default) — the brief and the images go to a fresh chat in another model window; you paste its reply back.
+       Need from you: which model or window reviews.
+   8.2 `api` — one automated vision call per pass. The provider comes from whichever key is set (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`); `--api gemini|openai|openrouter` names one. With no key and no `--api`, the run stops with an actionable message instead of waiting for a paste.
+       Need from you: only when no key is set in the environment.
+   8.3 `subagent` — the orchestrator spawns a fresh, isolated read-only subagent per pass (no code, no diff, no round number, images + prompt file only), with its own `--subagent-model`.
+       Need from you: the subagent model, if you want one other than the default.
 9. **Criteria**: propose 3–5 for this page, each with a one-line meaning of success. Get agreement. Frozen for the whole climb.
    Need from you: agreement on the criteria.
 10. **Budget**: 4 rounds by default.
@@ -63,7 +68,7 @@ Setup — answer these together, and nothing is captured or edited until they ar
 - Never merge two options into one line, never reword an option, never change the order,
   never drop the numbering, and never add an option that is not in the template.
 - Keep the option names exactly as written: `desktop`, `mobile`, `tablet`, `light`, `dark`,
-  `en-US`, `ar-EG`.
+  `en-US`, `ar-EG`, `manual`, `api`, `subagent`.
 - A `Need from you:` line appears only where the answer is the user's. Anything the agent
   does itself (starting the dev server, installing Playwright, capturing, linting, running
   `hc`, writing the run directory) is never put on the user.
@@ -85,7 +90,8 @@ Then:
 ```sh
 run=".web-hillclimb/<page>"
 python3 <skill-dir>/scripts/hillclimb.py plan "$run" --screen "<page>" --url "http://localhost:3000/<route>" \
-  --criteria "visual-hierarchy,responsive-layout,readability" --viewports desktop,mobile --themes light,dark --locale en-US --rounds 4
+  --criteria "visual-hierarchy,responsive-layout,readability" --viewports desktop,mobile --themes light,dark \
+  --locale en-US --rounds 4 --reviewer-mode manual
 ```
 
 The review chat must be fresh for every pass, receive images and prompt only, and never receive source code, diffs, round numbers, or hints. Confirm captures contain no private or production data.
@@ -112,7 +118,7 @@ hc state add "mobile-drawer" --pick 1 --viewports mobile --reset escape
 hc state add "details-panel" --text "Show details" --reset click_again
 ```
 
-**Interactive state safety:** Before registering a button whose label suggests a mutating or destructive action (e.g. `Delete`, `Logout`, `Submit`), confirm with the user whether it opens a safe confirmation dialog first. If it does, register it with `--reset escape` or `--reset "click:[data-testid='cancel']"` — never automate clicking the destructive confirm action.
+**Interactive state safety:** Before registering a button whose label suggests a mutating or destructive action (e.g. `Delete`, `Logout`, `Submit`), confirm with the user whether it opens a safe confirmation dialog first. If it does, register it with `--reset escape` or `--reset "click:[data-testid='cancel']"` — never automate clicking the destructive confirm action. The guard is enforced at 0 tokens: `hc state add` refuses `--reset none` and `--reset click_again` when the trigger matches a destructive keyword (`Delete`, `Remove`, `Logout`, `Sign Out`, `Erase`, `Destroy`, `Deactivate`, `Wipe`, `حذف`, `تسجيل الخروج`, `خروج`), and prints a safety note on the dismiss it did accept.
 
 ## Pages that navigate away on their own (transient screens)
 
@@ -160,6 +166,8 @@ hc start --url "http://localhost:3000" --screen "Home" --criteria "visual-hierar
 hc start                                           # capture + delta filter + prompt + clipboard
 hc start --strict-delta | --all-states             # override default delta filter (changed states + base viewport context)
 hc start --api openai                              # optional user-chosen vision API (refuses same model family)
+hc start --reviewer-mode subagent --subagent-model pro   # isolated fresh subagent per pass (dispatch block)
+hc start --reviewer-mode api                       # provider inferred from whichever key is set
 hc start --src src                                 # let a self-navigating page be held instead of captured wrong
 hc start --no-auto-hold                            # ...or stop at the first self-navigation and do the steps by hand
 hc start --allow-transient                         # capture the destination page anyway
@@ -186,6 +194,12 @@ hc html [round] [--summary] [--embed] [--open]     # Slider + Hold + 2-Color Dif
 - Stop early on `clean same`, pause after **two consecutive losses**, or stop at budget and run optional `--label final`.
 
 Optional automation: `--api gemini|openai|openrouter` dispatches the brief to a vision API (`GEMINI_API_KEY` / `OPENAI_API_KEY` / `OPENROUTER_API_KEY`). Set `HILLCLIMB_ORCHESTRATOR` (e.g. `gemini`, `codex`, `claude-code`) and the script refuses a judge from the same model family.
+
+**Reviewer mode** is chosen once and stored in `config.json` (`--reviewer-mode manual|api|subagent` on `plan` or `start`, `hc plan` prints the active one):
+
+- `manual` (default) — the prompt is copied to the clipboard and the run prints the one `hc finish` command to paste the reply into.
+- `api` — `--api` wins; without it the provider comes from whichever key is set, and with no key the run stops with an actionable message instead of printing the paste instructions. One automated call per pass, the reply is saved for you.
+- `subagent` — instead of the paste instructions the run prints a `SUBAGENT REVIEWER DISPATCH` block (`prompt_file`, `images_dir` or `folder_A`/`folder_B`, `save_reply_to`, `then`). The orchestrator MUST launch a **fresh, isolated read-only subagent per pass**, hand it **only** the prompt file and the image paths — no code, no diff, no round number, no hints — save its JSON reply to `save_reply_to`, then run the `then` command. `--subagent-model` (e.g. `pro` vs `flash`) separates the judge tier from the builder.
 
 Before final reporting, manually test keyboard/focus, 200% zoom, responsive breakpoints, `prefers-reduced-motion`, loading/error/empty states, and changed interactions ([references/behavior-pass.md](references/behavior-pass.md)).
 

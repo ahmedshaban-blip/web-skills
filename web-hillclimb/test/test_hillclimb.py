@@ -75,6 +75,23 @@ def run_cli(*args):
     return code, buf.getvalue()
 
 
+def run_cli_both(*args):
+    """Like run_cli, but keeps stderr too: die() writes there."""
+    argv = ["hillclimb"] + [str(a) for a in args]
+    saved = sys.argv
+    sys.argv = argv
+    out, err = io.StringIO(), io.StringIO()
+    code = 0
+    try:
+        with redirect_stdout(out), redirect_stderr(err):
+            hc.main()
+    except SystemExit as exc:
+        code = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
+    finally:
+        sys.argv = saved
+    return code, out.getvalue(), err.getvalue()
+
+
 def score_reply(criteria="hierarchy,responsive", overall=7):
     scores = {c: overall for c in criteria.split(",")}
     scores["overall"] = overall
@@ -244,6 +261,120 @@ SAMPLE_DOM_JSON = {
         {"tag": "a", "role": "", "testid": "", "id": "", "aria_label": "", "text": "Pricing", "bounds": [400, 20, 480, 60], "center": [440, 40], "rel": [0.3056, 0.0444]},
     ],
 }
+
+
+# ---------- Reviewer modes: manual / api / subagent ----------
+
+class ReviewerModes(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.saved_env = {k: os.environ.get(k) for k in
+                          ("GEMINI_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY")}
+        for key in self.saved_env:
+            os.environ.pop(key, None)
+
+        def restore():
+            for key, value in self.saved_env.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+        self.addCleanup(restore)
+
+    def test_plan_stores_the_reviewer_mode_and_model(self):
+        code, out = run_cli("plan", self.run, "--reviewer-mode", "subagent", "--subagent-model", "flash")
+        self.assertEqual(code, 0, out)
+        cfg = self.load("config.json")
+        self.assertEqual(cfg["reviewer_mode"], "subagent")
+        self.assertEqual(cfg["subagent_model"], "flash")
+        self.assertIn("reviewer : subagent (model: flash)", out)
+
+    def test_the_default_stays_the_manual_paste(self):
+        code, out = run_cli("plan", self.run)
+        self.assertEqual(code, 0, out)
+        cfg = self.load("config.json")
+        self.assertEqual(cfg["reviewer_mode"], "manual")
+        self.assertIn("reviewer : manual", out)
+
+    def test_subagent_mode_dispatches_instead_of_asking_for_a_paste(self):
+        make_web_shots(self.run, "0")
+        code, out = run_cli("start", self.run, "--manual", "--no-clip", "--reviewer-mode", "subagent")
+        self.assertEqual(code, 0, out)
+        self.assertIn("SUBAGENT REVIEWER DISPATCH", out)
+        self.assertIn("prompt_file", out)
+        self.assertIn("images_dir", out)
+        self.assertIn("save_reply_to", out)
+        self.assertIn("subagent-reply.json", out)
+        self.assertNotIn("ACTION REQUIRED", out)
+
+    def test_api_mode_without_a_key_stops_before_capturing(self):
+        make_web_shots(self.run, "0")
+        code, out, err = run_cli_both("start", self.run, "--manual", "--reviewer-mode", "api")
+        self.assertNotEqual(code, 0)
+        self.assertIn("reviewer_mode=api needs a vision API key", err)
+        self.assertIn("Nothing was captured or judged", err)
+
+    def test_an_explicit_api_flag_beats_the_environment(self):
+        os.environ["GEMINI_API_KEY"] = "x"
+        self.assertEqual(hc._resolve_api_provider(None), "gemini")
+        self.assertEqual(hc._resolve_api_provider("openrouter"), "openrouter")
+
+    def test_several_keys_use_the_first_and_say_which(self):
+        os.environ["GEMINI_API_KEY"] = "x"
+        os.environ["OPENAI_API_KEY"] = "y"
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            provider = hc._resolve_api_provider(None)
+        self.assertEqual(provider, "gemini")
+        self.assertIn("several keys are set", buf.getvalue())
+
+    def test_the_dispatch_block_names_the_compare_folders(self):
+        make_web_shots(self.run, "0")
+        run_cli("start", self.run, "--manual", "--no-clip")
+        run_cli("finish", self.run, "0", self.write("r0.txt", score_reply()))
+        make_web_shots(self.run, "1", rgb=(10, 200, 10))
+        code, out = run_cli("start", self.run, "--manual", "--no-clip", "--reviewer-mode", "subagent")
+        self.assertEqual(code, 0, out)
+        self.assertIn("folder_A", out)
+        self.assertIn("folder_B", out)
+        self.assertIn("subagent-compare-reply.json", out)
+        self.assertNotIn("ACTION REQUIRED", out)
+
+
+# ---------- Destructive state triggers ----------
+
+class DestructiveStateGuard(Fixture):
+    def add(self, *extra):
+        return run_cli("state", self.run, "add", *extra)
+
+    def test_a_destructive_trigger_cannot_be_left_open_or_re_clicked(self):
+        for reset in ("none", "click_again"):
+            code, out, err = run_cli_both("state", self.run, "add", "delete-account",
+                                           "--text", "Delete account", "--reset", reset)
+            self.assertNotEqual(code, 0, reset)
+            self.assertIn("safety block", err)
+            self.assertIn("looks destructive", err)
+        cfg = self.load("config.json")
+        self.assertEqual(cfg.get("states") or [], [])
+
+    def test_a_safe_dismiss_is_allowed_and_warns(self):
+        code, out, err = run_cli_both("state", self.run, "add", "delete-account",
+                                       "--text", "Delete account", "--reset", "escape")
+        self.assertEqual(code, 0, out)
+        self.assertIn("SAFETY NOTE", err)
+        cfg = self.load("config.json")
+        self.assertEqual(cfg["states"][0]["reset"], "escape")
+
+    def test_a_cancel_selector_is_allowed(self):
+        code, out = self.add("logout", "--text", "Log out", "--reset", "click:[data-testid=cancel]")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.load("config.json")["states"][0]["reset"], "click:[data-testid=cancel]")
+
+    def test_an_ordinary_trigger_is_untouched(self):
+        code, out = self.add("filters", "--text", "Filters", "--reset", "click_again")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.load("config.json")["states"][0]["reset"], "click_again")
 
 
 class M8AndM9DiscoverStatesDelta(Fixture):
