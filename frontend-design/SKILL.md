@@ -7,6 +7,10 @@ license: Complete terms in LICENSE.txt
 # Frontend Design
 Before work, read [lessons.md](lessons.md), and `lessons.local.md` if it exists. Write every new lesson to `lessons.local.md`; the rules are in [LESSONS.md](../LESSONS.md).
 
+**0. Lessons first.** Read `lessons.md` and `lessons.local.md` if it exists before anything else, and write every new lesson to `lessons.local.md` in the shape [LESSONS.md](../LESSONS.md) gives.
+
+**0.5 Rules first.** Read the project's own rules when it has them (`AGENTS.md`, `CLAUDE.md`, `docs/`). A rule such as one component per file, or every string from the strings module, decides how the design lands in code.
+
 Approach this as the design lead at a design studio known for giving every client a distinct visual identity that is not mistaken for anyone else's. This client has already rejected proposals that felt cliché or templated, and is paying for a distinctive point of view: make deliberate, opinionated choices about palette, typography, and layout that are specific to this brief, and take aesthetic risk if justified.
 
 ## Ground your designs in the subject matter
@@ -51,13 +55,27 @@ Work in two passes. First, brainstorm a short design plan based on the client's 
 - Layout: a layout concept, using one-sentence prose descriptions and ASCII wireframes to ideate and compare. Include alignment guidance; should the content be left aligned, center aligned, justified?
 - Principles: the high-level guidance for what makes this page unique.
 
+Write the plan to `.agent/frontend-design/<page>.md` and keep it there: the next pass on the same page starts from that file, and the plan is the thing a reviewer reads.
+
 Then review that plan against the brief before building: if any part of it reads like the generic default you would produce for any similar page (work through a similar prompt to see if you arrive somewhere similar) rather than a choice made for this specific brief — revise that part, say what you changed and why. Only after you've confirmed the relative uniqueness of your design plan should you start to write the code, following the revised plan.
 
 When writing the code, be careful of structuring your CSS selector specificities. It's easy to generate CSS classes that cancel each other out (especially with a type-based selector like .section and an element-based selector like .cta). This can happen often with padding/margin between sections.
 
 ## Restraint and self-critique
 
-Spend your boldness in one place. Let one element be the memorable thing, keep everything around it quiet and disciplined, and cut any decoration that does not serve the brief. Build to a quality floor without announcing it: responsive down to mobile, visible keyboard focus, reduced motion respected, visually accessible, harmonious color palettes. Critique your own work as you build, taking screenshots to review if your environment supports it — a picture is worth 1000 tokens. Consider Chanel's advice: before leaving the house, take a look in the mirror and remove one accessory. Human creatives have memory and always try to do something new, so if you have a space to quickly jot down notes about what you've tried, it can help you in future passes.
+Spend your boldness in one place. Let one element be the memorable thing, keep everything around it quiet and disciplined, and cut any decoration that does not serve the brief. Build to a quality floor without announcing it, and check it rather than assuming it:
+- body text at 4.5:1 against its background, large text at 3:1, and no information carried by colour alone;
+- every control reachable by Tab, in visual order, with a visible focus ring;
+- tap targets at least 44 by 44;
+- the page usable at 320 px wide and at 200% zoom without horizontal scrolling;
+- `prefers-reduced-motion` respected by any transition you added.
+The sibling skills own the graded checks: `avoid-ai-design` runs a code scan for the slop tells, `design-auditor` grades a page A to F, `web-design-team` runs the full pipeline with an accessibility role. Hand the page to one of them rather than judging your own work twice. Run the `avoid-ai-design` scanner over what you built before you call it done: `node ../avoid-ai-design/scripts/detect.mjs src index.html`. Its tell list is the same one above, in a form that finds something, and a clean scan is the floor rather than the finish.
+
+Critique your own work as you build, taking screenshots to review if your environment supports it — a picture is worth 1000 tokens. Consider Chanel's advice: before leaving the house, take a look in the mirror and remove one accessory. Human creatives have memory and always try to do something new, so if you have a space to quickly jot down notes about what you've tried, it can help you in future passes.
+
+## Say whether it passed
+
+Close with one line: `DELIVERED` with the plan path and the scan result, or `HELD` with what the critique found and what you would change. A design nobody judged is not delivered, and "it looks good" is not a judgement.
 
 ## More on writing in design
 

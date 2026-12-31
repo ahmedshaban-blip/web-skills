@@ -290,3 +290,13 @@ test('avoid-ai-design: a value in a span is not an accented headline word', asyn
     'SD5 stopped seeing a real accented word',
   );
 });
+
+test('frontend-design: the plan has a file, the floor has numbers, the scanner runs', () => {
+  const text = read('frontend-design');
+  assert.match(text, /\*\*0\. Lessons first\.\*\*/);
+  assert.match(text, /\.agent\/frontend-design\/<page>\.md/);
+  assert.match(text, /body text at 4\.5:1 against its background/);
+  assert.match(text, /tap targets at least 44 by 44/);
+  assert.match(text, /node \.\.\/avoid-ai-design\/scripts\/detect\.mjs/);
+  assert.match(text, /`DELIVERED` with the plan path and the scan result, or `HELD`/);
+});
