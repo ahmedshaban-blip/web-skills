@@ -300,3 +300,19 @@ test('frontend-design: the plan has a file, the floor has numbers, the scanner r
   assert.match(text, /node \.\.\/avoid-ai-design\/scripts\/detect\.mjs/);
   assert.match(text, /`DELIVERED` with the plan path and the scan result, or `HELD`/);
 });
+
+test('web-motion-design: the per-row numbers win over the mode table, and an unattended run picks a pace', () => {
+  const skill = fs.readFileSync(path.join(root, 'web-motion-design', 'SKILL.md'), 'utf8');
+  assert.ok(
+    skill.includes('Where `references/motion.md` §1 states numbers for a specific row, those win'),
+    'the mode table no longer says the per-row numbers win',
+  );
+  assert.ok(
+    skill.includes('450 ms, a 16 px rise and a 35 ms stagger'),
+    'the worked example of the table and the row disagreeing is gone',
+  );
+  assert.ok(
+    skill.includes('When no one can answer'),
+    'an unattended run has no instruction for the pace question',
+  );
+});

@@ -38,6 +38,9 @@ TRANSITION_RE = re.compile(r"transition(?:-property)?\s*:\s*([^;}\n]+)")
 KEYFRAMES_RE = re.compile(r"@keyframes\s+[\w-]+\s*\{", re.I)
 JS_ANIMATE_RE = re.compile(r"\.animate\(|gsap\.|framer-motion|motion/react|useReducedMotion|animate\(")
 DURATION_RE = re.compile(r"\b(\d*\.?\d+)(ms|s)\b|\bduration\s*:\s*(\d*\.?\d+)")
+TIMER_CALL_RE = re.compile(r"(?:setTimeout|setInterval)\s*\(([^;]*)")
+NAMED_MS_RE = re.compile(r"\b[A-Z][A-Z0-9_]{2,}\b|var\(--motion")
+BARE_MS_RE = re.compile(r"\b(\d{2,4})\b")
 REDUCED_RE = re.compile(r"prefers-reduced-motion|useReducedMotion|reducedMotion|matchMedia\(['\"]\(prefers-reduced-motion", re.I)
 SMOOTH_GUARD_RE = re.compile(r"prefers-reduced-motion", re.I)
 
@@ -88,7 +91,7 @@ def audit_file(path, text, findings):
             if re.search(r"\ball\b", value):
                 add(findings, path, index, "transition-all", stripped)
             for item in value.split(","):
-                token = item.strip().split(" ")[0].strip()
+                token = item.strip().split(" ")[0].strip().strip("'\"")
                 for prop in LAYOUT_PROPS:
                     if token == prop or re.search(r"(?<![\w-])" + re.escape(prop) + r"\s*:", item):
                         add(findings, path, index, "layout-property", f"{prop}: {stripped}")
@@ -122,6 +125,20 @@ def audit_file(path, text, findings):
         for index, line in enumerate(lines, 1):
             if DURATION_RE.search(line) and not line.strip().startswith(("//", "*")):
                 add(findings, path, index, "duration-literal", line.strip())
+
+    # A stagger or delay handed to a timer is the same literal as one written in CSS,
+    # and it is how a React list usually gets its stagger. Only the plausible motion
+    # range counts, so setTimeout(fn, 0) and a 60-second poll stay quiet.
+    for index, line in enumerate(lines, 1):
+        if line.strip().startswith(("//", "*")):
+            continue
+        for match in TIMER_CALL_RE.finditer(line):
+            arguments = match.group(1)
+            if NAMED_MS_RE.search(arguments):
+                continue
+            if any(30 <= int(value) <= 2000 for value in BARE_MS_RE.findall(arguments)):
+                add(findings, path, index, "duration-literal", line.strip())
+                break
 
 
 def main(argv=None):

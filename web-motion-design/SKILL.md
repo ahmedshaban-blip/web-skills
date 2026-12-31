@@ -45,7 +45,7 @@ Do not use it for pure logic, data or infrastructure work.
 | **متوسط (Medium)** | متوازن وواضح: افتراضي احترافي تُشاهَد فيه الحركة بوضوح | ~950ms / 500ms | حركة واضحة ومتزنة (26px، scale 0.92) | معظم الصفحات (الرئيسية، التفاصيل، المودالز، التنقل) |
 | **بطئ (Slow)** | درامي وواضح جدًا للعين: كل مرحلة تتشاف بوضوح | ~1100ms / 620ms | حركة أوضح (36px، scale 0.85) | صفحة البداية (Splash/Onboarding)، لحظات الترحيب أو الإنجاز |
 
-Wait for the user's pick, or use their default if they already stated one, before implementing motion.
+Wait for the user's pick, or use their default if they already stated one, before implementing motion. When no one can answer (an unattended run, a batch job, a delegated build), do not stall: choose **متوسط (Medium)** unless the page's job argues for another mode, say in one line that you chose it because nobody was there to pick, build it, and report the pace as an assumption to confirm rather than a decision.
 
 **3b. Draw the motion, and let them choose.** Before writing motion code, build the preview: one proposal per card, each card in its own mode, each group with a checkbox and a live count, and a summary that copies as plain text. The page prints the skill's own numbers for the card's mode, never numbers invented for the preview, and it always starts with full motion. `references/preview.md` has the spec, the commands and the rules.
 
@@ -80,6 +80,8 @@ Wait for the user's pick, or use their default if they already stated one, befor
 | Total enter sequence | ≤ 700 ms | ≤ 1000 ms | ≤ 1200 ms |
 
 **Calm is three quarters of Medium**, rounded to a step you can read: a duration to the nearest 5 ms, a distance to the nearest 1 px, a scale to two decimals, an angle to the nearest degree. Decide a value once, in the Medium column, and Calm follows from it, so the two modes never sit far apart. Where three quarters would land somewhere useless (press scale 0.98 would give 0.74, which reads as a broken control), the table states the number to use and that number wins.
+
+The table is the page's default: it holds for a row that states no numbers of its own. **Where `references/motion.md` §1 states numbers for a specific row, those win.** They often differ, and not slightly: a list item at Medium is 450 ms, a 16 px rise and a 35 ms stagger in the row table, against this table's 950 ms, 26 px and 55 ms. Read the row first, then the table. `scripts/motion_preview.py` already prints the row's numbers, so a preview and a hand-built component agree.
 
 Default to **medium** when unsure. Calm suits dense, reading- and data-heavy pages, settings, and anything a professional uses all day. Bold suits onboarding, empty states, completion and celebration, at most once per flow.
 

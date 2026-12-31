@@ -5,6 +5,7 @@ import io
 import json
 import pathlib
 import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -72,6 +73,53 @@ class CleanFile(unittest.TestCase):
         code, out = run([str(ROOT / "tests" / "fixtures" / "plain.html"), "--strict", "--json"])
         self.assertEqual(json.loads(out)["summary"]["findings"], 0)
         self.assertEqual(code, 0)
+
+
+class InlineStyleAndTimers(unittest.TestCase):
+    """An inline style object and a timer delay are the same literal as CSS."""
+
+    def scan(self, name, text):
+        directory = tempfile.mkdtemp()
+        path = pathlib.Path(directory) / name
+        path.write_text(text, encoding="utf-8")
+        findings = []
+        motion_audit.audit_file(path, text, findings)
+        return findings
+
+    def test_layout_property_in_an_inline_style_object(self):
+        text = (
+            "export function Bad({ open }) {\n"
+            "  return <div style={{ width: open ? 320 : 0, transition: 'width 300ms linear' }}>x</div>;\n"
+            "}\n"
+        )
+        rules = [finding["rule"] for finding in self.scan("Bad.jsx", text)]
+        self.assertIn("layout-property", rules)
+
+    def test_transform_in_an_inline_style_object_is_not_layout(self):
+        text = (
+            "export function Good() {\n"
+            "  return <div style={{ transition: 'transform 160ms ease' }}>x</div>;\n"
+            "}\n"
+        )
+        rules = [finding["rule"] for finding in self.scan("Good.jsx", text)]
+        self.assertNotIn("layout-property", rules)
+
+    def test_a_stagger_handed_to_settimeout_is_a_duration_literal(self):
+        text = (
+            "const timers = tasks.map((_, index) => setTimeout(() => setShown(index + 1), index * 55));\n"
+        )
+        rules = [finding["rule"] for finding in self.scan("List.jsx", text)]
+        self.assertIn("duration-literal", rules)
+
+    def test_a_named_motion_constant_is_not_a_literal(self):
+        text = "setTimeout(close, STAGGER_MS);\n"
+        rules = [finding["rule"] for finding in self.scan("List.jsx", text)]
+        self.assertNotIn("duration-literal", rules)
+
+    def test_a_zero_delay_is_not_a_duration(self):
+        text = "setTimeout(close, 0);\n"
+        rules = [finding["rule"] for finding in self.scan("List.jsx", text)]
+        self.assertNotIn("duration-literal", rules)
 
 
 class NoDependencies(unittest.TestCase):
