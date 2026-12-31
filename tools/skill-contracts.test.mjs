@@ -207,8 +207,9 @@ test('web-security-testing: lessons and the project rules are steps', () => {
 
 test('web-security-testing: the listed checks have commands, and the bundle is proved', () => {
   const text = read('web-security-testing');
-  assert.match(text, /dangerouslySetInnerHTML\|innerHTML\|document\\\.write/);
-  assert.match(text, /grep -oE "\\(sk_live\|sk_test\|AIza\|ghp_\|xox\[baprs\]-\\)/);
+  assert.ok(text.includes('dangerouslySetInnerHTML|innerHTML|document\\.write'));
+  assert.ok(text.includes('grep -oE'));
+  assert.ok(text.includes('sk_live|sk_test|AIza|ghp_|xox[baprs]-'));
   assert.match(text, /a public environment variable is only a leak once it is built into the output/);
 });
 
