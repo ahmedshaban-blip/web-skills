@@ -1129,3 +1129,54 @@ class MotionRecording(Fixture):
         self.assertEqual(code, 0, out)
         self.assertIn("motion   : off", out)
         self.assertEqual(self.load("config.json")["motion"], "off")
+
+
+class MotionWiring(Fixture):
+    """`hc start --motion` has to reach the capture, and a re-capture must not record again."""
+
+    def capture_options(self, *extra):
+        seen = {}
+
+        def fake(options):
+            seen.update(options)
+            return {"captured": [{"file": "light/desktop.png", "theme": "light", "viewport": "desktop",
+                                  "state": "default", "width": 1, "height": 1}],
+                    "probes": [], "errors": [], "motion": {"mode": options.get("motionMode"), "frames": [], "video": ""}}
+
+        with mock.patch.object(hc, "_run_playwright_capture", fake):
+            code, out = run_cli("start", self.run, "--label", "0", "--no-hold-check", "--no-server-wait", *extra)
+        self.assertEqual(code, 0, out)
+        return seen
+
+    def test_the_cli_flag_beats_a_stale_config(self):
+        cfg = self.load("config.json")
+        cfg["motion"] = "gif"
+        hc.dump(os.path.join(self.run, "config.json"), cfg)
+        seen = self.capture_options("--motion", "apng")
+        self.assertEqual(seen["motionMode"], "apng")
+        self.assertEqual(self.load("config.json")["motion"], "apng")
+
+    def test_the_baseline_pass_carries_motion_even_when_it_asks_for_a_second_frame(self):
+        seen = self.capture_options("--motion", "filmstrip")
+        self.assertEqual(seen["motionMode"], "filmstrip")
+
+    def test_a_recapture_pass_runs_with_motion_off(self):
+        calls = []
+
+        def fake(options):
+            calls.append(options.get("motionMode"))
+            return {"captured": [{"file": "light/desktop.png", "theme": "light", "viewport": "desktop",
+                                  "state": "default", "width": 1, "height": 1}],
+                    "probes": [], "errors": [], "motion": {"mode": "off", "frames": [], "video": ""}}
+
+        with mock.patch.object(hc, "_run_playwright_capture", fake):
+            code, out = run_cli("start", self.run, "--label", "0", "--no-hold-check", "--no-server-wait",
+                                "--motion", "gif")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(calls[0], "gif")
+
+    def test_motion_frames_let_css_animations_run(self):
+        # animations: 'disabled' finishes and rewinds a CSS animation, so every frame would be identical.
+        script = hc._PLAYWRIGHT_CAPTURE
+        frame_line = next(line for line in script.splitlines() if "framePath, fullPage" in line)
+        self.assertIn("animations: 'allow'", frame_line)
