@@ -187,6 +187,7 @@ hc finish <round> --compare --clip                 # blind A/B verdict -> keep o
 hc finish <round> --skeptic <reply-file>           # contested round: skeptic follow-up -> keep or revert
 hc settle "<decision>"                             # record a settled design decision
 hc next | hc status | hc logs
+hc size <image> [max_side]                         # downscale one capture (default 1100px) to <name>@<side>.png
 hc html [round] [--summary] [--embed] [--open]     # Slider + Hold + 2-Color Diff report (auto-summarizes 0 vs final at end)
 ```
 
@@ -203,6 +204,8 @@ hc html [round] [--summary] [--embed] [--open]     # Slider + Hold + 2-Color Dif
 - identical → `DOM UNCHANGED: all 4 capture(s) have the same structure and labels as round 1. If you changed the markup, the edit did not reach the page: check the dev server and capture again before judging these images. A CSS-only change looks exactly like this.`
 
 That warning is the one to act on: it means the images in front of the reviewer may not contain the edit at all. It is a warning, never a stop, because a CSS-only change leaves the DOM identical.
+
+**`hc html` writes the page a person actually reads.** `hc html <round>` writes `<run>/review-<round>.html` for one round; `hc html --summary`, or no label once the climb is complete, writes `<run>/review-summary.html` for the whole climb. The page carries, as far as the data goes: a **Scores** table (baseline against the final, or against the target round, when both carry a score), the **Progression Timeline** (each round's outcome, blind pick, skeptic verdict and reason; summary mode, or `--all-rounds` on a single round), a **Captures** section that pairs each kept/candidate image with a slider, a press-and-hold and a 2-color diff, then **Reviewer Notes**, **Open Findings**, **Regressions** and **Strengths to Keep**. `--embed` inlines the images so the one file can be shared as it is; `--open` opens it in the browser.
 
 **A page behind a login** is captured with `--storage-state <file>`, a Playwright `storageState` JSON (cookies + localStorage) that the browser context loads. Without the flag the context starts clean, exactly as before, and a protected route captures as its login page.
 
@@ -225,6 +228,15 @@ Optional automation: `--api gemini|openai|openrouter` dispatches the brief to a 
 - `subagent` — instead of the paste instructions the run prints a `SUBAGENT REVIEWER DISPATCH` block (`prompt_file`, `images_dir` or `folder_A`/`folder_B`, `save_reply_to`, `then`). The orchestrator MUST launch a **fresh, isolated read-only subagent per pass**, hand it **only** the prompt file and the image paths — no code, no diff, no round number, no hints — save its JSON reply to `save_reply_to`, then run the `then` command. `--subagent-model` (e.g. `pro` vs `flash`) separates the judge tier from the builder.
 
 Before final reporting, manually test keyboard/focus, 200% zoom, responsive breakpoints, `prefers-reduced-motion`, loading/error/empty states, and changed interactions ([references/behavior-pass.md](references/behavior-pass.md)).
+
+## Rules that do not change
+
+- You never write, guess, average or "sanity-check" a score.
+- One reviewer per climb: the review chat is fresh for every pass, and a different model or window means a new run directory and a new baseline.
+- Lint runs before every capture (0 tokens, inside `start`); the judge only sees what remains.
+- The reviewer sees images and the brief only: no code, no diff, no round number, no hint.
+- Evidence folders are immutable per round; never overwrite `shots/<label>/`.
+- Viewports, themes and locale stay fixed through the climb; a change in content, theme, font scale or device is flagged in the report, never compared silently.
 
 ## Files
 
