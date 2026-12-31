@@ -62,3 +62,40 @@ test('react-web-app-audit: a fresh clone is not a blocked audit', () => {
   assert.match(text, /record the gate as `not installed`/);
   assert.match(text, /a fresh clone is not a blocked audit/i);
 });
+
+test('react-seo-enhancer: lessons and the project rules are steps, and the long form is reachable', () => {
+  const text = read('react-seo-enhancer');
+  assert.match(text, /\*\*0\. Lessons first\.\*\*/);
+  assert.match(text, /\*\*1\. Rules first\.\*\*/);
+  assert.match(text, /\[react-seo-enhancer\.md\]\(react-seo-enhancer\.md\)/);
+});
+
+test('react-seo-enhancer: severities are defined so two runs agree', () => {
+  const text = read('react-seo-enhancer');
+  assert.match(text, /## Severity, so two runs agree/);
+  assert.match(text, /\*\*Critical\*\*: a page that must rank cannot be indexed at all/);
+});
+
+test('react-seo-enhancer: an unattended run audits and does not implement', () => {
+  const text = read('react-seo-enhancer');
+  assert.match(text, /When nobody can answer, audit and report only/);
+  assert.match(text, /not an inference from silence/);
+});
+
+test('react-seo-enhancer: React 19 native metadata comes before a package', () => {
+  const text = read('react-seo-enhancer');
+  assert.match(text, /hoisted into the document head/);
+  assert.match(text, /reach for react-helmet-async only on React 18 or below/);
+});
+
+test('react-seo-enhancer: the validation has a local fallback', () => {
+  const text = read('react-seo-enhancer');
+  assert.match(text, /When those tools are not available, do it from the build instead/);
+  assert.match(text, /which of the two routes you used/);
+});
+
+test('react-seo-enhancer: a client-only SPA is called out before metadata', () => {
+  const text = read('react-seo-enhancer');
+  assert.match(text, /a client-only SPA that serves an empty root is not indexable/);
+  assert.match(text, /outranks every metadata detail below/);
+});
