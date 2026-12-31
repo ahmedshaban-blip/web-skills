@@ -93,3 +93,22 @@ Two conditions, and the wait ends as soon as both hold:
 2. The page itself is quiet: Playwright `networkidle`, then no DOM mutation for `--dom-quiet-ms` (default 500), reported as `page ready : … network idle + DOM stable in …`.
 
 `--load-timeout` (default 20000) is the ceiling for step 2, not a sleep. `--wait-selector` runs before both and stays an extra condition; `--settle-ms` is an optional extra pause and defaults to 0.
+
+## Motion, next to the stills (`--motion`)
+
+A still cannot show a hover state, a transition or an animation that never finishes. `--motion` records the page
+beside the normal capture, into `rounds/<label>/motion/`, and changes nothing about the stills:
+
+```sh
+hc start --motion gif            # off (default) | video | filmstrip | gif | apng
+```
+
+`filmstrip`, `gif` and `apng` take **8 successive `page.screenshot` frames**, 250ms apart, right after the first base
+capture, and compose them with **Pillow only**: `filmstrip.png` (frames side by side, each scaled to the same
+height), `motion.gif` (120ms per frame, looped) or `motion.png` (APNG, same timing). The raw frames stay beside the
+composite as `frame-01.png` ... `frame-08.png`. `video` uses Playwright's own `recordVideo` on that first context and
+saves `screen.webm` when the context closes; it needs no Pillow and no ffmpeg. **ffmpeg is not required by any mode.**
+
+Motion is recorded once per run, on the first theme/viewport, so a two-theme run does not double the capture time. It
+is a review aid, never an input to the blind comparison: the reviewer still sees the two still folders and nothing
+else. The path lands in `manifest.json` under `motion`.
