@@ -19,6 +19,7 @@ invalid token file, no CSS files found).
 import argparse
 import importlib.util as _ilu
 import json
+import re
 import os
 import sys
 from datetime import datetime
@@ -43,11 +44,25 @@ find_closest_token = _css.find_closest_token
 collect_css_files = _css.collect_css_files
 
 
+REDUCED_MOTION_BLOCK_RE = re.compile(
+    r"@media[^{]*prefers-reduced-motion[^{]*\{(?:[^{}]|\{[^{}]*\})*\}", re.I | re.S)
+
+
+def strip_reduced_motion(css: str) -> str:
+    """Drop the prefers-reduced-motion block before token checking.
+
+    That block exists to collapse every animation to 1ms, and the standard form of it
+    writes a duration that is in no token file by design. Counting it as a violation
+    fails the one stylesheet that did the accessibility work the checklist asks for.
+    """
+    return REDUCED_MOTION_BLOCK_RE.sub("", css)
+
+
 def validate_css(sources: list[tuple[str, str]], tokens: dict) -> dict:
     """Validate CSS against design tokens; each (file, css) source is parsed on its own."""
     declarations = []
     for css_file, css_content in sources:
-        for decl in parse_css_declarations(css_content):
+        for decl in parse_css_declarations(strip_reduced_motion(css_content)):
             decl["file"] = css_file
             declarations.append(decl)
     violations = []
