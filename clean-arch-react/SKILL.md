@@ -6,6 +6,8 @@ user-invocable: true
 
 Before work, read [lessons.md](lessons.md), and `lessons.local.md` if it exists. Write every new lesson to `lessons.local.md`; the rules are in [LESSONS.md](../LESSONS.md).
 
+**0. Lessons first.** Read `lessons.md` and `lessons.local.md` if it exists before anything else, and write every new lesson to `lessons.local.md` in the shape [LESSONS.md](../LESSONS.md) gives.
+
 Executes approved React Clean Architecture refactors.
 
 ## Gate
@@ -15,15 +17,15 @@ Do not mutate code unless an approved markdown plan already exists.
 Before editing, verify all of these:
 
 - the repo is React, not Next.js-first
-- an approval markdown file exists under [`plans/`](../../../plans/)
-- the user explicitly approved that plan
+- an approval markdown file exists at `plans/<feature>-clean-arch.md` inside the project, committed with it
+- the user explicitly approved that plan, which means a line in the plan reading `Approved by <owner> on <date>` and a message from that owner. An unattended run never approves its own plan: with nobody to answer, stop before editing and say which check is missing.
 - the plan names React as the selected execution path
 
-If any check fails, route back to [clean-arch-router](../clean-arch-router/SKILL.md).
+If any check fails, stop and report the exact check that failed. The router this skill used to defer to is not in this repository, so there is nothing to route to and no plan is invented here.
 
 ## React rules
 
-Read [../clean-arch-router/reference/shared-guardrails.md](../clean-arch-router/reference/shared-guardrails.md) first.
+Read the project's own rules first (`AGENTS.md`, `CLAUDE.md`, `docs/`): they win over the defaults below. The guardrails file this line used to point at is not in this repository.
 
 Then enforce these stack-specific rules:
 
@@ -36,7 +38,7 @@ Then enforce these stack-specific rules:
 - Avoid `shared/` or `utils/` as dumping grounds for mixed-layer code.
 - Treat oversized React presentation files as seams that should usually be decomposed.
 - Inspect all presentation-layer files, not just page or route-entry files. Do not skip files based on naming conventions.
-- Apply tiered size thresholds: page or route-entry files above roughly 200 lines, ordinary component files above roughly 300 lines.
+- Apply tiered size thresholds: page or route-entry files above roughly 200 lines, ordinary component files above roughly 300 lines, counted as hand-written lines and not by eye: `grep -vE '^\s*$|^import ' <file> | wc -l`.
 - Any file with multiple embedded local components should be flagged regardless of line count.
 - If a page file is oversized, extract presentational subparts into a local `components/` folder.
 - If an ordinary component file (not a page) is oversized, extract embedded components into separate files in the same directory or a subfolder named after the parent component.
@@ -78,5 +80,31 @@ Check dependency direction and document any approved exception.
 
 Also confirm that any changed page, route-entry, or component file remains thin enough to act mainly as composition after extraction, unless the approved plan documents an exception.
 
+The check is two commands, not an impression:
+
+```text
+rg -n "fetch\(|localStorage|indexedDB|axios" src/features/<feature>/components
+rg -n "from '\.\./data" src/features/<feature>/domain
+```
+
+Both must return nothing, or the line they return is a named exception in the plan.
+
 Completion criterion: every changed dependency points inward or is named as an approved exception.
+
+### 6. Verify the build, not only the shape
+
+A refactor that satisfies the dependency direction and fails the compiler is not done. Run the project's own commands and report each result:
+
+```text
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+A `tsc` error counts against this skill as much as a boundary violation: the first pass of this skill on a real project moved every seam correctly and still failed `tsc` on a constructor parameter property the project's compiler settings forbid.
+
+### 7. Report
+
+One page: the plan path and who approved it, the seams moved with `path:line`, the two dependency commands and their output, the four verification commands and their results, and every file that grew or shrank with its line count.
 

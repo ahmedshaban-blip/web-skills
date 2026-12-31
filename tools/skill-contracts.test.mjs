@@ -150,3 +150,34 @@ test('vercel-react-best-practices: the rule count matches the pack', () => {
   const text = read('vercel-react-best-practices');
   assert.match(text, /Contains 70 rules across 8 categories/);
 });
+
+test('clean-arch-react: the gate stops instead of routing to a skill this repo does not have', () => {
+  const text = read('clean-arch-react');
+  assert.match(text, /The router this skill used to defer to is not in this repository/);
+  assert.doesNotMatch(text, /\[clean-arch-router\]\(/);
+});
+
+test('clean-arch-react: the plan lives in the project and approval is defined', () => {
+  const text = read('clean-arch-react');
+  assert.match(text, /plans\/<feature>-clean-arch\.md` inside the project, committed with it/);
+  assert.match(text, /Approved by <owner> on <date>/);
+  assert.match(text, /An unattended run never approves its own plan/);
+});
+
+test('clean-arch-react: the size threshold has a counting command', () => {
+  const text = read('clean-arch-react');
+  assert.match(text, /counted as hand-written lines and not by eye/);
+  assert.match(text, /grep -vE/);
+});
+
+test('clean-arch-react: the boundary check and the build are commands', () => {
+  const text = read('clean-arch-react');
+  assert.match(text, /The check is two commands, not an impression/);
+  assert.match(text, /rg -n "fetch\\\(\|localStorage\|indexedDB\|axios"/);
+  assert.match(text, /### 6\. Verify the build, not only the shape/);
+  assert.match(text, /npm run typecheck/);
+});
+
+test('clean-arch-react: lessons is a step', () => {
+  assert.match(read('clean-arch-react'), /\*\*0\. Lessons first\.\*\*/);
+});
