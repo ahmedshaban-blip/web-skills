@@ -356,3 +356,11 @@ test('web-hillclimb: a Chrome already on the machine captures, and a missing bro
   assert.ok(script.includes('NO_BROWSER_MESSAGE'), 'a missing browser is not turned into an actionable line');
   assert.ok(script.includes('CHROME_PATH'), 'CHROME_PATH is not honoured');
 });
+
+test('web-pilot: a Chrome on the machine drives the page, and a stale bridge restarts itself', () => {
+  const bridge = fs.readFileSync(path.join(root, 'web-pilot', 'scripts', 'wp_bridge.mjs'), 'utf8');
+  assert.ok(bridge.includes("channel: 'chrome'"), 'the bridge no longer falls back to the installed Chrome');
+  assert.ok(bridge.includes('CHROME_PATH'), 'CHROME_PATH is not honoured');
+  const pilot = fs.readFileSync(path.join(root, 'web-pilot', 'scripts', 'web_pilot.py'), 'utf8');
+  assert.ok(pilot.includes('daemon_stamp_matches'), 'a bridge daemon started from an older copy is never restarted');
+});

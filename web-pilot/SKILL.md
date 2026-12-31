@@ -28,7 +28,10 @@ The browser side needs Playwright, once per project:
 npm install -D playwright && npx playwright install chromium
 ```
 
-`wp setup` says whether it found it, and the one command to run if not.
+A Chrome already on the machine is a browser: set `CHROME_PATH=/usr/bin/google-chrome`
+(or let the bridge fall back to playwright's `channel: 'chrome'`), and the downloaded
+Chromium is not needed. `wp setup` says whether it found playwright, and the one command
+to run if not.
 
 ## Once per session
 
@@ -150,6 +153,12 @@ report, not a test file.
 - `err: nothing matched that selector` - the control is gone, hidden, or in an
   iframe (frames are outside this skill, see Limits).
 - `err: Playwright is not installed here` - run the install line above.
+- `err: browserType.launchPersistentContext: Executable doesn't exist ... chrome-headless-shell` -
+  playwright is installed but has no browser of its own: set `CHROME_PATH` to a Chrome you
+  already have, or run `npx playwright install chromium`.
+- An error that keeps coming back after you changed or reinstalled anything - the bridge runs
+  as a daemon in `~/.web-pilot/browser.json`, so an old copy can keep answering. It now
+  restarts itself when the bridge file changes; if it ever does not, delete that file.
 - `err: the browser stopped answering` - the browser died; the next command
   starts a new one, and the page state is gone: `wp snap` again.
 - Anything else: `references/troubleshooting.md`.

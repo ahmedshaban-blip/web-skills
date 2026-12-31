@@ -63,10 +63,21 @@ async function openPage(req) {
   } else {
     const profile = req.profile || path.join(process.cwd(), '.web-pilot', 'profile');
     fs.mkdirSync(profile, { recursive: true });
-    const context = await chromium.launchPersistentContext(profile, {
+    const options = {
       headless, viewport, locale: req.locale || 'en-US',
       args: ['--disable-dev-shm-usage', '--hide-scrollbars'],
-    });
+    };
+    // A Chrome already on the machine is a browser. The downloaded Chromium is one
+    // way to have one, not the only one, and a box with Chrome installed should not
+    // stop with "Executable doesn't exist".
+    if (process.env.CHROME_PATH) options.executablePath = process.env.CHROME_PATH;
+    let context;
+    try {
+      context = await chromium.launchPersistentContext(profile, options);
+    } catch (error) {
+      if (options.executablePath) throw error;
+      context = await chromium.launchPersistentContext(profile, { ...options, channel: 'chrome' });
+    }
     held = { context, page: context.pages()[0] || await context.newPage(), key };
   }
   return held.page;
