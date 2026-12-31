@@ -531,6 +531,94 @@ class NestedStates(Fixture):
         self.assertEqual(state.get("fills"), [{"target": "css=#q", "text": "hi"}])
 
 
+# ---------- Readiness deadline and the DOM fingerprint ----------
+
+class ReadinessWait(Fixture):
+    def shots(self, *extra, fp="aaaa1111"):
+        seen = {}
+
+        def fake(options):
+            seen.update(options)
+            return {"captured": [{"file": "light/desktop.png", "theme": "light", "viewport": "desktop",
+                                  "state": "default", "width": 1, "height": 1, "dom": fp}],
+                    "probes": [], "errors": []}
+
+        with mock.patch.object(hc, "_run_playwright_capture", fake):
+            code, out = run_cli("shots", self.run, "0", "--no-hold-check", "--no-server-wait", *extra)
+        self.assertEqual(code, 0, out)
+        return seen, out
+
+    def test_the_deadline_defaults_are_a_ceiling(self):
+        seen, out = self.shots()
+        self.assertEqual(seen["loadTimeoutMs"], hc.DEFAULT_LOAD_TIMEOUT_MS)
+        self.assertEqual(seen["domQuietMs"], hc.DEFAULT_DOM_QUIET_MS)
+        self.assertEqual(seen["settleMs"], 0)
+
+    def test_the_flags_reach_the_browser(self):
+        seen, out = self.shots("--load-timeout", "8000", "--dom-quiet-ms", "250")
+        self.assertEqual(seen["loadTimeoutMs"], 8000)
+        self.assertEqual(seen["domQuietMs"], 250)
+
+    def test_a_short_ceiling_is_not_a_fixed_sleep(self):
+        # The wait is a deadline: nothing in the options asks the browser to sleep that long.
+        self.assertLess(hc.DEFAULT_DOM_QUIET_MS, hc.DEFAULT_LOAD_TIMEOUT_MS)
+        self.assertLessEqual(hc.SERVER_READY_TIMEOUT_S, 5)
+
+
+class DomFingerprints(Fixture):
+    def capture(self, label, fp):
+        def fake(options):
+            return {"captured": [{"file": "light/desktop.png", "theme": "light", "viewport": "desktop",
+                                  "state": "default", "width": 1, "height": 1, "dom": fp}],
+                    "probes": [], "errors": []}
+        with mock.patch.object(hc, "_run_playwright_capture", fake):
+            code, out = run_cli("shots", self.run, label, "--no-hold-check", "--no-server-wait")
+        self.assertEqual(code, 0, out)
+        return out
+
+    def test_the_first_round_has_nothing_to_compare(self):
+        out = self.capture("0", "aaaa1111")
+        self.assertNotIn("DOM UNCHANGED", out)
+        self.assertNotIn("dom fingerprint:", out)
+        dom = self.load("rounds", "0", "dom.json")
+        self.assertIsNone(dom["compared_with"])
+        self.assertEqual(dom["dom"], {"light/desktop": "aaaa1111"})
+
+    def test_an_unchanged_page_is_called_out_before_judging(self):
+        self.capture("0", "aaaa1111")
+        out = self.capture("1", "aaaa1111")
+        self.assertIn("DOM UNCHANGED", out)
+        self.assertIn("did not reach the page", out)
+        self.assertIn("CSS-only change", out)
+        dom = self.load("rounds", "1", "dom.json")
+        self.assertEqual(dom["changed"], [])
+        self.assertEqual(dom["compared_with"], "0")
+
+    def test_a_changed_page_is_reported_as_progress(self):
+        self.capture("0", "aaaa1111")
+        out = self.capture("1", "bbbb2222")
+        self.assertIn("dom fingerprint: 1 of 1 capture(s) differ from round 0", out)
+        self.assertNotIn("DOM UNCHANGED", out)
+        self.assertEqual(self.load("rounds", "1", "dom.json")["changed"], ["light/desktop"])
+
+    def test_the_manifest_records_the_fingerprint(self):
+        self.capture("0", "aaaa1111")
+        manifest = self.load("shots", "0", "manifest.json")
+        self.assertEqual(manifest["dom"], {"light/desktop": "aaaa1111"})
+
+    def test_the_previous_round_is_the_nearest_numeric_one(self):
+        self.capture("0", "aaaa1111")
+        self.capture("2", "bbbb2222")
+        self.assertEqual(hc._previous_dom_label(self.run, "3"), "2")
+        self.assertEqual(hc._previous_dom_label(self.run, "1"), "0")
+        self.assertIsNone(hc._previous_dom_label(self.run, "final"))
+
+    def test_a_non_numeric_label_is_not_compared(self):
+        self.capture("0", "aaaa1111")
+        out = self.capture("final", "aaaa1111")
+        self.assertNotIn("DOM UNCHANGED", out)
+
+
 class M8AndM9DiscoverStatesDelta(Fixture):
     def test_discover_and_state_add_from_dom_file(self):
         dom_path = self.write("dom.json", json.dumps(SAMPLE_DOM_JSON))

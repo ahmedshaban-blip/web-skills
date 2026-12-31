@@ -44,6 +44,13 @@ PENDING = 3
 CLI = os.environ.get("HILLCLIMB_BIN", "hillclimb")
 NOISE = 1
 
+# Readiness is a deadline, not a sleep: a capture waits for network idle and a DOM that has stopped
+# changing, and ends the moment both hold. The timeout is only the ceiling.
+DEFAULT_LOAD_TIMEOUT_MS = 20000
+DEFAULT_DOM_QUIET_MS = 500
+# The dev-server probe before a capture: short, because the page-level wait is the real gate.
+SERVER_READY_TIMEOUT_S = 5
+
 
 def _use_color():
     return hasattr(sys.stdout, "isatty") and sys.stdout.isatty() and not os.environ.get("NO_COLOR")
@@ -826,6 +833,64 @@ async function domState(page) {
   });
 }
 
+// A short, stable fingerprint of what the page shows: enough to tell two rounds apart without images.
+function domFingerprint(dom) {
+  const text = JSON.stringify({ sig: (dom && dom.sig) || [], labels: (dom && dom.labels) || [] });
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+// Resolve as soon as the DOM stops changing: no mutation for `quietMs`, or false at the deadline.
+async function waitForDomStable(page, timeoutMs, quietMs) {
+  return await page.evaluate(([timeout, quiet]) => new Promise((resolve) => {
+    let timer = null;
+    let deadline = null;
+    let observer = null;
+    const finish = (ok) => {
+      if (observer) observer.disconnect();
+      if (timer) clearTimeout(timer);
+      if (deadline) clearTimeout(deadline);
+      resolve(ok);
+    };
+    const kick = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => finish(true), quiet);
+    };
+    observer = new MutationObserver(kick);
+    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });
+    deadline = setTimeout(() => finish(false), Math.max(1, timeout));
+    kick();
+  }), [timeoutMs, quietMs]);
+}
+
+// Readiness: network idle first, then a DOM that has stopped changing. The ceiling is a deadline the wait
+// may finish well before, not a fixed sleep.
+async function waitForReady(page, cfg, tag) {
+  const started = Date.now();
+  const deadline = started + (cfg.loadTimeoutMs || 20000);
+  let ok = true;
+  try {
+    await page.waitForLoadState('networkidle', { timeout: Math.max(1, deadline - Date.now()) });
+  } catch (e) {
+    ok = false;
+  }
+  if (ok) {
+    const stable = await waitForDomStable(page, Math.max(1, deadline - Date.now()), cfg.domQuietMs || 500);
+    if (!stable) ok = false;
+  }
+  const waited = (Date.now() - started) / 1000;
+  if (ok) {
+    console.log('page ready : ' + tag + ' network idle + DOM stable in ' + waited.toFixed(1) + 's');
+  } else {
+    console.log('page ready : ' + tag + ' gave up after ' + waited.toFixed(1) + 's (network never went idle or the DOM kept changing)');
+  }
+  return ok;
+}
+
 // Pause the page, take the frame, let it run again. The page is frozen only around the shot: every click,
 // scroll and state change before it happens while the app is running normally.
 async function shot(page, cdp, opts) {
@@ -891,7 +956,8 @@ try {
       await page.goto(cfg.url, { waitUntil: 'domcontentloaded', timeout: 60000 });
       if (cfg.waitSelector) await page.locator(cfg.waitSelector).first().waitFor({ state: 'visible', timeout: 30000 });
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
-      await page.waitForTimeout(cfg.settleMs || 900);
+      await waitForReady(page, cfg, theme + '/' + vp.name);
+      if (cfg.settleMs) await page.waitForTimeout(cfg.settleMs);
 
       const dir = cfg.outDir + '/' + theme;
       await fs.mkdir(dir, { recursive: true });
@@ -900,10 +966,11 @@ try {
         console.error('WARNING: ' + theme + '/' + vp.name + ': the page left ' + cfg.url + ' before the baseline');
       }
       await shot(page, cdp, { path: basePath, fullPage: fullPage, animations: 'disabled' });
-      captured.push({ file: theme + '/' + vp.name + '.png', theme: theme, viewport: vp.name, state: 'default', width: vp.width, height: vp.height, paused: Boolean(cdp) });
+      captured.push({ file: theme + '/' + vp.name + '.png', theme: theme, viewport: vp.name, state: 'default', width: vp.width, height: vp.height, paused: Boolean(cdp), dom: baseFingerprint });
       console.log('captured ' + basePath + ' (' + vp.width + 'x' + vp.height + ', ' + theme + ')');
 
       const baseDom = await domState(page);
+      const baseFingerprint = domFingerprint(baseDom);
       if (cfg.probeMs) {
         await page.waitForTimeout(cfg.probeMs);
         await fs.mkdir(cfg.probeDir, { recursive: true });
@@ -933,7 +1000,8 @@ try {
         // a fresh load gives the interactive states their own timer window
         await page.goto(cfg.url, { waitUntil: 'domcontentloaded', timeout: 60000 });
         if (cfg.waitSelector) await page.locator(cfg.waitSelector).first().waitFor({ state: 'visible', timeout: 30000 });
-        await page.waitForTimeout(cfg.settleMs || 900);
+        await waitForReady(page, cfg, theme + '/' + vp.name + ' (states)');
+        if (cfg.settleMs) await page.waitForTimeout(cfg.settleMs);
       }
       for (const st of (cfg.states || [])) {
         if (st.viewports && st.viewports.length && st.viewports.indexOf(vp.name) < 0) continue;
@@ -992,7 +1060,7 @@ try {
         } else if (reset === 'reload') {
           await page.goto(cfg.url, { waitUntil: 'domcontentloaded', timeout: 60000 });
           if (cfg.waitSelector) await page.locator(cfg.waitSelector).first().waitFor({ state: 'visible', timeout: 30000 });
-          await page.waitForTimeout(500);
+          await waitForReady(page, cfg, theme + '/' + vp.name + ' (reset reload)');
         }
       }
       await context.close();
@@ -1012,7 +1080,8 @@ def _default_src():
 
 
 def _capture_options(root, label, url, themes, viewports, states, wait_selector, full_page, locale,
-                     settle_ms=900, probe=False, pause=False, scroll_steps=0, storage_state=None):
+                     settle_ms=0, probe=False, pause=False, scroll_steps=0, storage_state=None,
+                     load_timeout_ms=DEFAULT_LOAD_TIMEOUT_MS, dom_quiet_ms=DEFAULT_DOM_QUIET_MS):
     """Everything the Playwright script needs, plus where the second frames go."""
     out_dir = os.path.abspath(os.path.join(root, "shots", label))
     os.makedirs(out_dir, exist_ok=True)
@@ -1026,6 +1095,8 @@ def _capture_options(root, label, url, themes, viewports, states, wait_selector,
         "pauseMode": bool(pause),
         "scrollSteps": int(scroll_steps or 0),
         "storageState": os.path.abspath(storage_state) if storage_state else "",
+        "loadTimeoutMs": int(load_timeout_ms),
+        "domQuietMs": int(dom_quiet_ms),
     }
 
 
@@ -1090,7 +1161,9 @@ def cmd_shots(args):
     locale = getattr(args, "locale", None) or cfg.get("locale")
     full_page = bool(getattr(args, "full_page", False) or cfg.get("full_page", False))
     src = getattr(args, "src", None) or cfg.get("src") or _default_src()
-    settle_ms = getattr(args, "settle_ms", None) or cfg.get("settle_ms") or 900
+    settle_ms = getattr(args, "settle_ms", None) or cfg.get("settle_ms") or 0
+    load_timeout_ms = getattr(args, "load_timeout", None) or cfg.get("load_timeout_ms") or DEFAULT_LOAD_TIMEOUT_MS
+    dom_quiet_ms = getattr(args, "dom_quiet_ms", None) or cfg.get("dom_quiet_ms") or DEFAULT_DOM_QUIET_MS
     scroll_steps = getattr(args, "scroll", None)
     if scroll_steps is None:
         scroll_steps = cfg.get("scroll") or 0
@@ -1119,7 +1192,8 @@ def cmd_shots(args):
     def options_for(pause=False, probe=False):
         return _capture_options(root, label, url, themes, viewports, states, wait_selector, full_page,
                                 locale, settle_ms=settle_ms, probe=probe, pause=pause,
-                                scroll_steps=int(scroll_steps or 0), storage_state=storage_state)
+                                scroll_steps=int(scroll_steps or 0), storage_state=storage_state,
+                                load_timeout_ms=int(load_timeout_ms), dom_quiet_ms=int(dom_quiet_ms))
 
     def recapture():
         """Reload the page and confirm the baseline again: (ok, (verdict, info)) or (False, why)."""
@@ -1179,6 +1253,11 @@ def cmd_shots(args):
         transient.append({"image": entry.get("file"), "verdict": verdict, "reason": info.get("reason"),
                           "delay_s": info.get("delay_s")})
 
+    fingerprints = _dom_fingerprints(captured_images)
+    previous_label, dom_report = _compare_dom_fingerprints(root, label, fingerprints)
+    if previous_label:
+        print(dom_report)
+
     manifest = {
         "label": label, "when": now(), "url": url, "themes": themes,
         "viewports": viewports, "states": [s.get("name") for s in states],
@@ -1188,8 +1267,69 @@ def cmd_shots(args):
         "settle_ms": int(settle_ms),
         "images": captured_images,
         "transient": transient,
+        "dom": fingerprints,
+        "dom_compared_with": previous_label,
     }
     dump(os.path.join(out_dir, "manifest.json"), manifest)
+
+
+def _dom_fingerprints(captured):
+    """{theme/viewport: fingerprint} for every base capture that reported one."""
+    out = {}
+    for entry in captured or []:
+        fp = entry.get("dom")
+        if not fp or entry.get("state") != "default":
+            continue
+        out[f"{entry.get('theme')}/{entry.get('viewport')}"] = fp
+    return out
+
+
+def _dom_file(root, label):
+    return os.path.join(rd(root, label), "dom.json")
+
+
+def _previous_dom_label(root, label):
+    """The nearest earlier numeric round that stored a DOM fingerprint, or None."""
+    rounds_dir = os.path.join(root, "rounds")
+    if not str(label).isdigit() or not os.path.isdir(rounds_dir):
+        return None
+    earlier = []
+    for name in os.listdir(rounds_dir):
+        if name.isdigit() and int(name) < int(label) and os.path.isfile(_dom_file(root, name)):
+            earlier.append(int(name))
+    return str(max(earlier)) if earlier else None
+
+
+def _compare_dom_fingerprints(root, label, fingerprints):
+    """Write this round's fingerprints and say plainly when the page did not change since the last one.
+
+    The same structure and the same labels as the previous round means the edit did not reach the page. A
+    CSS-only change looks the same way, which is why this is a warning and never a stop.
+    """
+    previous = _previous_dom_label(root, label)
+    payload = {"label": label, "when": now(), "dom": fingerprints, "compared_with": previous}
+    previous_fingerprints = {}
+    if previous:
+        try:
+            previous_fingerprints = (load(_dom_file(root, previous)) or {}).get("dom") or {}
+        except Exception:
+            previous_fingerprints = {}
+    shared = [key for key in fingerprints if key in previous_fingerprints]
+    same = [key for key in shared if fingerprints[key] == previous_fingerprints[key]]
+    changed = [key for key in shared if fingerprints[key] != previous_fingerprints[key]]
+    payload["same"] = same
+    payload["changed"] = changed
+    os.makedirs(rd(root, label), exist_ok=True)
+    dump(_dom_file(root, label), payload)
+    if not previous or not shared:
+        return previous, ""
+    if not changed:
+        return previous, (
+            f"DOM UNCHANGED: all {len(same)} capture(s) have the same structure and labels as round {previous}. "
+            "If you changed the markup, the edit did not reach the page: check the dev server and capture again "
+            "before judging these images. A CSS-only change looks exactly like this."
+        )
+    return previous, f"dom fingerprint: {len(changed)} of {len(shared)} capture(s) differ from round {previous}"
 
 
 def _first_probe(payload, out_dir):
@@ -1930,6 +2070,8 @@ def cmd_start(args):
             scroll=getattr(args, "scroll", None),
             storage_state=getattr(args, "storage_state", None),
             no_server_wait=bool(getattr(args, "no_server_wait", False)),
+            load_timeout=getattr(args, "load_timeout", None),
+            dom_quiet_ms=getattr(args, "dom_quiet_ms", None),
             allow_transient=bool(getattr(args, "allow_transient", False)),
             no_auto_hold=bool(getattr(args, "no_auto_hold", False)),
             no_hold_check=bool(getattr(args, "no_hold_check", False)),
@@ -2570,7 +2712,6 @@ AUTO_HOLD_SHORT_TIMER_S = 2.0
 AUTO_HOLD_SERVER_WAIT_S = 2.5
 # A dev server compiles a route on first request (Next.js especially), so the capture asks for the page
 # once and waits for an answer before Playwright opens it: the frame then shows the build the edit made.
-SERVER_READY_TIMEOUT_S = 20
 
 HOLD_FLAG = "window.__hillclimbHold"
 HOLD_ENV = "HILLCLIMB_HOLD"
@@ -3587,6 +3728,10 @@ def main():
     s.add_argument("--no-hold-check", action="store_true", help="skip the second-frame confirmation")
     s.add_argument("--storage-state", help="Playwright storageState JSON (cookies + localStorage) for a page behind a login")
     s.add_argument("--no-server-wait", action="store_true", help="do not wait for the dev server to answer before capturing")
+    s.add_argument("--load-timeout", type=int, metavar="MS",
+                   help="ceiling for network idle + a stable DOM (default 20000)")
+    s.add_argument("--dom-quiet-ms", type=int, metavar="MS",
+                   help="how long the DOM has to stay quiet before it counts as settled (default 500)")
     s.set_defaults(fn=cmd_shots)
 
     s = sub.add_parser("size"); s.add_argument("image"); s.add_argument("max_side", nargs="?", type=int, default=1100)
@@ -3622,6 +3767,10 @@ def main():
     s.add_argument("--subagent-model", help="override the isolated subagent reviewer model (e.g. pro, flash)")
     s.add_argument("--storage-state", help="Playwright storageState JSON (cookies + localStorage) for a page behind a login")
     s.add_argument("--no-server-wait", action="store_true", help="do not wait for the dev server to answer before capturing")
+    s.add_argument("--load-timeout", type=int, metavar="MS",
+                   help="ceiling for network idle + a stable DOM (default 20000); the wait ends as soon as both hold")
+    s.add_argument("--dom-quiet-ms", type=int, metavar="MS",
+                   help="how long the DOM has to stay quiet before it counts as settled (default 500)")
     s.add_argument("--lint-path", help="path the free web design lint scans (default: src)")
     s.add_argument("--strict", action="store_true", help="abort before capture while lint finds a suspect")
     s.add_argument("--api", choices=["gemini", "openai", "openrouter"], help="optional automated vision API call")
