@@ -977,7 +977,8 @@ try {
         for (let f = 1; f <= cfg.motionFrames; f += 1) {
           if (f > 1) await page.waitForTimeout(cfg.motionIntervalMs);
           const framePath = cfg.motionDir + '/frame-' + String(f).padStart(2, '0') + '.png';
-          await shot(page, cdp, { path: framePath, fullPage: false, animations: 'disabled' });
+          // animations: 'allow' - 'disabled' finishes and rewinds CSS animations, so every frame would be identical.
+          await shot(page, cdp, { path: framePath, fullPage: false, animations: 'allow' });
           motion.frames.push(framePath);
         }
         console.log('motion ' + motion.frames.length + ' frame(s) -> ' + cfg.motionDir);
@@ -1296,16 +1297,18 @@ def cmd_shots(args):
     pause_mode = False
     payload = {"captured": [], "probes": [], "errors": []}
 
-    def options_for(pause=False, probe=False):
+    def options_for(pause=False, probe=False, motion=None):
+        # The baseline pass carries the motion mode even when it also asks for a second frame; only a
+        # re-capture runs with motion off, so a retry never records twice.
         return _capture_options(root, label, url, themes, viewports, states, wait_selector, full_page,
                                 locale, settle_ms=settle_ms, probe=probe, pause=pause,
                                 scroll_steps=int(scroll_steps or 0), storage_state=storage_state,
                                 load_timeout_ms=int(load_timeout_ms), dom_quiet_ms=int(dom_quiet_ms),
-                                motion="off" if probe else motion_mode)
+                                motion=motion_mode if motion is None else motion)
 
     def recapture():
         """Reload the page and confirm the baseline again: (ok, (verdict, info)) or (False, why)."""
-        again = _run_playwright_capture(options_for(pause=pause_mode, probe=True))
+        again = _run_playwright_capture(options_for(pause=pause_mode, probe=True, motion="off"))
         if again.get("errors"):
             return False, "; ".join((again.get("errors") or [])[:2])
         probe = _probe_for(again, out_dir) or _first_probe(again, out_dir)
@@ -2083,6 +2086,9 @@ def cmd_start(args):
         if getattr(args, "subagent_model", None) is not None:
             cfg["subagent_model"] = args.subagent_model
             changed = True
+        if getattr(args, "motion", None):
+            cfg["motion"] = args.motion
+            changed = True
         if changed:
             dump(cfg_path, cfg)
 
@@ -2120,6 +2126,7 @@ def cmd_start(args):
             allow_transient=bool(getattr(args, "allow_transient", False)),
             no_auto_hold=bool(getattr(args, "no_auto_hold", False)),
             no_hold_check=bool(getattr(args, "no_hold_check", False)),
+            motion=getattr(args, "motion", None),
         ))
     print()
 
@@ -3761,6 +3768,8 @@ def main():
     s.set_defaults(fn=cmd_state)
 
     s = sub.add_parser("shots"); s.add_argument("run_dir"); s.add_argument("label")
+    s.add_argument("--motion", choices=list(MOTION_MODES),
+                   help="also record motion next to the stills: off (default), video, filmstrip, gif, apng")
     s.add_argument("--url"); s.add_argument("--wait-selector"); s.add_argument("--viewports")
     s.add_argument("--full-page", action="store_true")
     s.add_argument("--themes", help="comma-separated: light, dark, or light,dark")
