@@ -40,22 +40,48 @@ function parseArgs(argv) {
   return args;
 }
 
+// A package installed in the project, not beside this script: `node
+// <skill>/scripts/dom.js` resolves imports from the skill's own folder, so the
+// playwright the project installed was invisible and the run said "need
+// playwright" with playwright sitting in the project.
+async function importFrom(name) {
+  try {
+    return await import(name);
+  } catch (error) {
+    const { createRequire } = await import('node:module');
+    const projectRequire = createRequire(path.join(process.cwd(), 'package.json'));
+    return projectRequire(name);
+  }
+}
+
 async function launch() {
   // Playwright if it is installed, puppeteer-core otherwise. The skill does
-  // not care which one you have.
+  // not care which one you have. Both take a Chrome that is already on the
+  // machine: `npx playwright install chromium` is one way to have a browser,
+  // not the only one, and a machine with Chrome installed should not have to
+  // download a second copy to measure a page.
+  const chromePath = process.env.CHROME_PATH || '';
   try {
-    const { chromium } = await import('playwright');
-    return { browser: await chromium.launch(), kind: 'playwright' };
+    const { chromium } = await importFrom('playwright');
+    const attempts = [{ args: ['--no-sandbox'] }];
+    if (chromePath) attempts.unshift({ executablePath: chromePath, args: ['--no-sandbox'] });
+    attempts.push({ channel: 'chrome', args: ['--no-sandbox'] });
+    for (const options of attempts) {
+      try {
+        return { browser: await chromium.launch(options), kind: 'playwright' };
+      } catch (error) { /* the next launch shape */ }
+    }
+    throw new Error('playwright is installed but no browser would start');
   } catch (error) { /* try the next one */ }
   try {
-    const puppeteer = (await import('puppeteer-core')).default;
-    const executablePath = process.env.CHROME_PATH || '/usr/bin/google-chrome';
+    const puppeteer = (await importFrom('puppeteer-core')).default;
+    const executablePath = chromePath || '/usr/bin/google-chrome';
     return {
       browser: await puppeteer.launch({ executablePath, args: ['--no-sandbox', '--disable-dev-shm-usage'] }),
       kind: 'puppeteer',
     };
   } catch (error) {
-    throw new Error('need playwright or puppeteer-core: npm i -D playwright (or puppeteer-core with CHROME_PATH set)');
+    throw new Error('need a browser driver: npm i -D playwright in the project (then either `npx playwright install chromium` or CHROME_PATH=/path/to/chrome), or puppeteer-core with CHROME_PATH set');
   }
 }
 

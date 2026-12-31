@@ -27,7 +27,25 @@ import spec_model
 import spec_render
 
 
-def _load(path):
+def _load(path, screen=None):
+    raw = None
+    try:
+        with open(path, encoding="utf-8") as handle:
+            raw = json.load(handle)
+    except (OSError, ValueError):
+        raw = None
+    if isinstance(raw, dict) and "elements" in raw:
+        # A dump straight from scripts/dom.js, which is the path the commands
+        # section shows. It is a measurement, not a spec, and the difference
+        # used to surface as "spec has no nodes" from deep inside the loader.
+        spec = spec_model.normalise(spec_dom.from_raw(raw, screen=screen or raw.get("screen"),
+                                                      source="dom"))
+        problems = spec_model.validate(spec)
+        if problems:
+            for problem in problems:
+                print("spec: " + problem, file=sys.stderr)
+            raise SystemExit(2)
+        return spec
     spec = spec_model.load(path)
     problems = spec_model.validate(spec)
     if problems:
@@ -118,7 +136,7 @@ def cmd_show(args):
 
 def cmd_diff(args):
     reference = _load(args.reference)
-    candidate = _load(args.candidate)
+    candidate = _load(args.candidate, screen=args.screen)
     tolerances = {}
     if args.tolerance:
         tolerances[args.prop] = float(args.tolerance)
@@ -137,11 +155,11 @@ def cmd_approve(args):
 
 
 def cmd_check(args):
-    candidate = _load(args.candidate)
+    candidate = _load(args.candidate, screen=args.screen)
     screen = args.screen or candidate.get("screen")
     reference = spec_cache.approved(screen, args.variant)
     if reference is None:
-        print("no approved spec for %s.%s - run fspec approve first" % (screen, args.variant),
+        print("no approved spec for %s.%s - run wspec approve first" % (screen, args.variant),
               file=sys.stderr)
         return 2
     findings, stats = spec_diff.diff(reference, candidate, strict=args.strict)

@@ -72,6 +72,12 @@ wspec cost --in shot.png --dpr 3           # what reading the image costs
 Exit codes: `0` clean, `1` a hard finding beyond tolerance, `2` a broken or
 missing spec. Use them in CI; do not eyeball the output instead.
 
+`wspec check` takes either the spec `wspec measure` wrote or the raw dump
+`scripts/dom.js --out` wrote, and normalises the raw one itself: the commands
+above name `uispec-out/home.default.json` for both, and it is the dump until
+`measure` has run. `wspec measure` writes `.uispec/spec.json` by default and
+creates that directory.
+
 ## Measure the page, not the picture
 
 `scripts/dom.js` walks the DOM once and reports what the browser laid out. It
@@ -80,6 +86,11 @@ nested wrappers costs one node, not six.
 
 ```sh
 npm i -D playwright            # or puppeteer-core with CHROME_PATH set
+# A Chrome already on the machine is enough: CHROME_PATH=/usr/bin/google-chrome, or
+# playwright's own channel: 'chrome'. `npx playwright install chromium` is one way to
+# have a browser, not the only one; the script tries the installed Chrome before it
+# gives up. It reads playwright from the project you run it in, so the skill folder
+# needs no node_modules of its own.
 node scripts/dom.js --url http://localhost:3000 --viewport 390x844 --dpr 3 \
   --screen home --out uispec-out/home.default.json
 ```
