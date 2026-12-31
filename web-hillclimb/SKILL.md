@@ -116,7 +116,11 @@ hc discover --url "http://localhost:3000/dashboard" --viewport desktop
 hc state add "filter-modal" --pick 2 --reset escape
 hc state add "mobile-drawer" --pick 1 --viewports mobile --reset escape
 hc state add "details-panel" --text "Show details" --reset click_again
+hc state add "row-menu-dialog" --text "Delete draft" --pre-tap "text=More options" --reset escape
+hc state add "filtered-list" --text "Apply" --fill "css=#search=cairo" --reset escape
 ```
+
+`--pre-tap` (repeatable) clicks a prerequisite control before the trigger, for a state nested inside a menu, a section or another dialog. `--fill` (repeatable) types into a field first, for a state that only exists after input; it takes `TARGET=TEXT`, split on the last `=`, so a prefixed target keeps its own (`--fill "css=#search=hello world"` fills `hello world` into `css=#search`). Targets are `text=Label`, `testid=id`, `css=<selector>`, or a bare CSS selector. If a prerequisite is not found the run says which one and skips that state instead of capturing the wrong thing.
 
 **Interactive state safety:** Before registering a button whose label suggests a mutating or destructive action (e.g. `Delete`, `Logout`, `Submit`), confirm with the user whether it opens a safe confirmation dialog first. If it does, register it with `--reset escape` or `--reset "click:[data-testid='cancel']"` — never automate clicking the destructive confirm action. The guard is enforced at 0 tokens: `hc state add` refuses `--reset none` and `--reset click_again` when the trigger matches a destructive keyword (`Delete`, `Remove`, `Logout`, `Sign Out`, `Erase`, `Destroy`, `Deactivate`, `Wipe`, `حذف`, `تسجيل الخروج`, `خروج`), and prints a safety note on the dismiss it did accept.
 
@@ -174,6 +178,8 @@ hc start --allow-transient                         # capture the destination pag
 hc start --no-hold-check                           # skip the second-frame confirmation
 hc start --scroll N                                # capture N extra viewport slices down the page
 hc start --settle-ms 1200                          # wait longer for the page to settle before each shot
+hc start --storage-state .auth/state.json          # saved cookies + localStorage, for a page behind a login
+hc start --no-server-wait                          # skip the pre-capture wait for the dev server
 hc start --label final                             # optional final score reusing last kept captures
 hc finish 0 --clip                                 # baseline score (the only per-round score)
 hc finish <round> --compare --clip                 # blind A/B verdict -> keep or revert
@@ -182,6 +188,10 @@ hc settle "<decision>"                             # record a settled design dec
 hc next | hc status | hc logs
 hc html [round] [--summary] [--embed] [--open]     # Slider + Hold + 2-Color Diff report (auto-summarizes 0 vs final at end)
 ```
+
+**Every capture asks the dev server for the page before Playwright opens it.** A dev server compiles a route on its first request (Next.js especially), so `hc start` / `hc shots` requests the URL, waits up to 20s for an answer, and prints `dev server : answered in 1.2s (http://localhost:3000/dashboard)`. Without an answer it says so and captures anyway, which is the case where the frame may show the previous build: fix the server, or pass `--no-server-wait` when you know the page is already warm.
+
+**A page behind a login** is captured with `--storage-state <file>`, a Playwright `storageState` JSON (cookies + localStorage) that the browser context loads. Without the flag the context starts clean, exactly as before, and a protected route captures as its login page.
 
 **Inspect every capture before it reaches the reviewer.** After `hc start` / `hc shots`, open each PNG and reject blank pages, loading spinners, broken layouts, or the wrong interactive state; recapture failures into the same label so paths stay identical across rounds. Every capture writes a neutral `manifest.json` (state, language, theme, viewport, capture settings) next to the images. Originals are immutable evidence under `shots/<label>/`; only resized staging copies live under `upload/<label>/`. Never send private data or version clues.
 

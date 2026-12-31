@@ -69,3 +69,22 @@ After every capture, before any image reaches the reviewer:
 3. **Keep evidence folders immutable and path-matched.** Every round uses the same `<theme>/<viewport>.png` layout, so rounds compare like-for-like. Never edit or delete a captured original; stage uploads into `upload/<label>/` instead. Strip private data and version clues from the page before capture, not after.
 
 Set the page language once at plan time with `--locale` (e.g. `en-US`, `ar-EG` for RTL); it applies to the browser context, is saved in `config.json`, and is recorded as `language` in every manifest.
+
+## A page behind a login
+
+Pass `--storage-state <file>` on `plan` or `start`: a Playwright `storageState` JSON (`{ "cookies": [...], "origins": [...] }`) that the browser context loads before the first `goto`. Write it once from a signed-in session (`await context.storageState({ path })` in a throwaway Playwright script, or Playwright codegen) and keep it out of git. The path is remembered in `config.json`; without it the context starts clean.
+
+## States that need a step first
+
+`hc state add` registers one trigger. When the state sits behind another control, or only appears after typing, add the prerequisites:
+
+```sh
+hc state add "row-menu-dialog" --text "Delete draft" --pre-tap "text=More options" --reset escape
+hc state add "filtered-list" --text "Apply" --fill "css=#search=cairo" --reset escape
+```
+
+`--pre-tap` and `--fill` are repeatable and run in the order given, before the trigger, on every capture. Targets are `text=Label`, `testid=id`, `css=<selector>`, or a bare CSS selector. A prerequisite that cannot be found is reported and that state is skipped, so a wrong frame is never captured in its place.
+
+## The wait before the capture
+
+`hc shots` requests the configured URL first and waits up to 20s for an answer, printing `dev server : answered in …`. That request is also what makes a dev server compile the edited route, so the frame that follows is the build the edit produced. `--no-server-wait` skips it; do that only when the server is already warm and the 20s is in the way.
