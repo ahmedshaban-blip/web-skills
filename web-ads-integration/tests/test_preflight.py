@@ -131,3 +131,43 @@ class BrokenSiteTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheExamplesPassTheirOwnPreflight(unittest.TestCase):
+    """A route file owns its tag, and a comment is not a slot."""
+
+    def test_a_route_file_may_call_the_vendor_api(self):
+        code, out = run(site())
+        self.assertNotIn("A4 | FAIL", out)
+
+    def test_a_comment_does_not_start_the_rebuild_case(self):
+        root = Path(tempfile.mkdtemp(prefix="ads-comment-"))
+        ads = root / "src" / "ads"
+        ads.mkdir(parents=True)
+        for name in CORE + ["adsense_route.js"]:
+            shutil.copy(EXAMPLES / name, ads / name)
+        # The route's own capability note names both formats without declaring a slot.
+        with (ads / "adsense_route.js").open("a", encoding="utf-8") as handle:
+            handle.write("\n// AdSense has no interstitial and no rewarded format.\n")
+        code, out = run(root)
+        self.assertNotIn("A5 | FAIL", out)
+
+    def test_a_declared_interstitial_still_runs_the_case(self):
+        root = Path(tempfile.mkdtemp(prefix="ads-slot-"))
+        ads = root / "src" / "ads"
+        ads.mkdir(parents=True)
+        for name in CORE + ["adsense_route.js"]:
+            shutil.copy(EXAMPLES / name, ads / name)
+        with (ads / "slots.js").open("w", encoding="utf-8") as handle:
+            handle.write("export const slots = [{ id: 'promo', format: 'interstitial' }];\n")
+        code, out = run(root)
+        self.assertIn("A5 | FAIL", out)
+
+    def test_a_site_with_no_ads_is_not_pre_flighted(self):
+        root = Path(tempfile.mkdtemp(prefix="ads-empty-"))
+        (root / "src").mkdir()
+        (root / "src" / "App.jsx").write_text("export default function App() { return null }\n", encoding="utf-8")
+        code, out = run(root)
+        self.assertEqual(code, 0)
+        self.assertIn("NOT RUN", out)
+        self.assertNotIn("FAIL", out)

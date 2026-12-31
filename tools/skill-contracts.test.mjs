@@ -300,3 +300,11 @@ test('frontend-design: the plan has a file, the floor has numbers, the scanner r
   assert.match(text, /node \.\.\/avoid-ai-design\/scripts\/detect\.mjs/);
   assert.match(text, /`DELIVERED` with the plan path and the scan result, or `HELD`/);
 });
+
+test('web-ads-integration: its own examples pass its pre-flight, and a site with no ads is not pre-flighted', () => {
+  const rules = JSON.parse(fs.readFileSync(path.join(root, 'web-ads-integration', 'scripts', 'preflight_rules.json'), 'utf8'));
+  const a4 = rules.rules.find((rule) => rule.id === 'A4');
+  assert.ok(a4.exclude.includes('_route\\.js$'), 'A4 still flags the route file that owns the vendor tag');
+  const skill = fs.readFileSync(path.join(root, 'web-ads-integration', 'SKILL.md'), 'utf8');
+  assert.ok(skill.includes('no ad integration in this project'), 'the empty-site pre-flight rule is missing');
+});

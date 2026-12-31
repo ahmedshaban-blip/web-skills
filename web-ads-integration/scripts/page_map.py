@@ -4,11 +4,12 @@
 Compact JSON out: framework, router, and per page the route, file, line count,
 kind and ad-candidate flag. Usage: page_map.py [--root .] [--out FILE]
 """
-import argparse, json, re, sys
+import argparse, json, os, re, sys
 from pathlib import Path
 
 SKIP = {"node_modules", ".next", "dist", "build", "out", "coverage", ".git", "tests", "test",
-        "__tests__", "e2e", "cypress", "stories", ".storybook", "generated", "api"}
+        "__tests__", "e2e", "cypress", "stories", ".storybook", "generated", "api", ".agent", ".ads",
+        ".claude", ".cursor", ".vscode", ".idea", ".cache", "tmp", ".tmp", "__pycache__"}
 EXT = {".js", ".jsx", ".ts", ".tsx", ".html"}
 NO_CONTENT = re.compile(r"(404|not[-_]?found|error|empty|loading|maintenance|thank[-_]?you|offline)", re.I)
 DATA_ENTRY = re.compile(r"(checkout|payment|cart|verify|reset)", re.I)
@@ -83,11 +84,55 @@ def react_pages(root):
                     seen.add(found)
                     pages.append((route, found))
     for path in walk(root):
-        name = path.stem.lower()
         if path not in seen and (path.parent.name.lower() in {"pages", "routes", "views"}
-                                 or name.endswith(("page", "screen", "view"))):
+                                 or PAGE_WORDS & set(stem_words(path.stem))):
             pages.append(("", path))
+    if not pages:
+        entry = app_entry(root)
+        if entry is not None:
+            pages.append(("/", entry))
     return pages
+
+
+PAGE_WORDS = {"page", "screen", "view"}
+MOUNT_RE = re.compile(r"createRoot\s*\(|hydrateRoot\s*\(|ReactDOM\.render\s*\(")
+ENTRY_FILES = ("src/main.jsx", "src/main.tsx", "src/index.jsx", "src/index.tsx",
+               "src/main.js", "src/index.js")
+
+
+def stem_words(stem):
+    """Whole words only: ProductPage and product-page are pages, Review and Overview are not."""
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", stem)
+    return [word.lower() for word in re.split(r"[^A-Za-z0-9]+", spaced) if word]
+
+
+def app_entry(root):
+    """The root component a client-rendered app mounts, when it has no route files.
+
+    Without this a Vite app reports no page at all, or reports a generated HTML
+    artifact as its one content page, and placement discovery lands on the wrong file.
+    """
+    html = root / "index.html"
+    candidates = [root / name for name in ENTRY_FILES]
+    if html.is_file():
+        text = html.read_text(encoding="utf-8", errors="ignore")
+        for match in re.finditer(r"""src=["']/?([^"']+\.(?:jsx?|tsx?))["']""", text):
+            candidates.insert(0, root / match.group(1))
+    for candidate in candidates:
+        if not candidate.is_file():
+            continue
+        body = candidate.read_text(encoding="utf-8", errors="ignore")
+        if not MOUNT_RE.search(body):
+            continue
+        for match in IMPORT.finditer(body):
+            target = match.group(2)
+            if not target.startswith("."):
+                continue
+            found = resolve(Path(os.path.normpath(str(candidate.parent / target))))
+            if found is not None and found.is_file():
+                return found
+        return candidate
+    return None
 
 def html_pages(root):
     return [("/" if path.relative_to(root).as_posix() == "index.html"

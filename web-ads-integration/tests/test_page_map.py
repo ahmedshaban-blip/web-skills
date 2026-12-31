@@ -133,3 +133,19 @@ class ErrorTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClientRenderedApp(unittest.TestCase):
+    def test_the_root_component_is_the_page_and_artifacts_are_not(self):
+        root = Path(tempfile.mkdtemp(prefix="ads-map-"))
+        write(root, "package.json", '{"dependencies": {"react": "19"}}')
+        write(root, "index.html", '<div id="root"></div><script type="module" src="/src/main.jsx"></script>')
+        write(root, "src/main.jsx", "import { createRoot } from 'react-dom/client';\n"
+                                    "import App from './App.jsx';\n"
+                                    "createRoot(document.getElementById('root')).render(<App />);\n")
+        write(root, "src/App.jsx", "export default function App() { return <main>Today</main> }\n")
+        write(root, ".agent/motion-preview.html", "<html><body><h1>preview</h1></body></html>")
+        report = run(root)
+        files = [page["file"] for page in report["pages"]]
+        self.assertEqual(files, ["src/App.jsx"])
+        self.assertEqual(report["pages"][0]["candidate"], True)

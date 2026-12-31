@@ -101,7 +101,7 @@ Done when every file in the approved plan exists, every format asked for is one 
 
 ## Step 8 - Verify and summarize
 
-- **The pre-flight, then the log, before any code.** Run `python3 scripts/preflight.py --root .`: one line per case in `no-show.md`, and a FAIL is a cause of an ad not appearing that the code still has, which you fix or name. Read `adsCore.diagnose()` and `window.__adsLog`: they say what each slot did and why it did not render, and `no-show.md` maps that line to the cause.
+- **The pre-flight, then the log, before any code.** Run `python3 scripts/preflight.py --root .`: one line per case in `no-show.md`, and a FAIL is a cause of an ad not appearing that the code still has, which you fix or name. Read `adsCore.diagnose()` and `window.__adsLog`: they say what each slot did and why it did not render, and `no-show.md` maps that line to the cause. A project with no ad code gets one line, `NOT RUN | no ad integration in this project`, and no cases: a pre-flight over code that does not exist would invent failures. A route file is allowed to call its vendor's API, because the route owns its tag; only a page or an app component calling it directly is the fault.
 - Open the pages in a browser with the console and the route's own inspector, read what came back (`verification.md` has what a fill and a failed fill look like), then write `report.md`'s template. Done when every line of the template has an answer.
 - **Ceilings, always**: placement plan one line per page, audit report one line per case, walkthrough one page. No prose reports anywhere.
 
