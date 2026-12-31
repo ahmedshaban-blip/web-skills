@@ -187,6 +187,7 @@ hc start --scroll N                                # capture N extra viewport sl
 hc start --settle-ms 1200                          # wait longer for the page to settle before each shot
 hc start --storage-state .auth/state.json          # saved cookies + localStorage, for a page behind a login
 hc start --motion gif                              # also record motion: off | video | filmstrip | gif | apng (8 frames, Pillow only)
+hc start --settle-ceiling-ms 3000                  # how long to wait for a page that never stops moving (default 3000)
 hc start --no-server-wait                          # skip the dev-server probe before capturing
 hc start --load-timeout 8000 --dom-quiet-ms 300    # ceiling for network idle + DOM stability, and the quiet window
 hc start --label final                             # optional final score reusing last kept captures
@@ -202,7 +203,7 @@ hc html [round] [--summary] [--embed] [--open]     # Slider + Hold + 2-Color Dif
 **A capture waits for the page, not for a fixed number of seconds.** Two conditions, in order, and the wait ends the moment both hold:
 
 1. **The server answers.** A dev server compiles a route on its first request (Next.js especially), so `hc start` / `hc shots` requests the URL first and prints `dev server : answered in 0.3s (http://localhost:3000/dashboard)`. No answer after 5s prints `no answer after 5.0s (…) - capturing anyway` on stderr; `--no-server-wait` skips this step.
-2. **The page is quiet.** Playwright waits for `networkidle`, then a `MutationObserver` waits for the DOM to stop changing for 500ms, and the run prints `page ready : light/desktop network idle + DOM stable in 0.8s`. `--load-timeout` (default 20000) is only the ceiling: a warm page is ready in well under a second, a slow one gives up at the deadline and says `gave up after 20.0s (network never went idle or the DOM kept changing)`.
+2. **The page has settled.** Playwright waits for `networkidle`, then samples the viewport every `--pixel-poll-ms` (200ms) and calls the page ready as soon as what a person sees stops moving for `--dom-quiet-ms` (500ms): `page ready : light/desktop network idle + DOM quiet in 1.3s`. A page whose DOM keeps ticking (a clock, a ticker, a live region) settles on the pixels instead: `network idle + pixels stable`. A page that genuinely never stops moving stops waiting at `--settle-ceiling-ms` (3s) and says `still animating after 3.1s - captured anyway`; that is a fact about this page, not a claim about your edit. `--load-timeout` (default 20000) is the ceiling for the network wait alone.
 
 `--wait-selector` still runs first and stays an additional condition, and `--settle-ms` is an extra pause for anyone who wants one (it is 0 by default now).
 

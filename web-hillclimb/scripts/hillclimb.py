@@ -48,6 +48,8 @@ NOISE = 1
 # changing, and ends the moment both hold. The timeout is only the ceiling.
 DEFAULT_LOAD_TIMEOUT_MS = 20000
 DEFAULT_DOM_QUIET_MS = 500
+DEFAULT_PIXEL_POLL_MS = 200
+DEFAULT_SETTLE_CEILING_MS = 3000
 # The dev-server probe before a capture: short, because the page-level wait is the real gate.
 SERVER_READY_TIMEOUT_S = 5
 
@@ -865,26 +867,62 @@ async function waitForDomStable(page, timeoutMs, quietMs) {
 
 // Readiness: network idle first, then a DOM that has stopped changing. The ceiling is a deadline the wait
 // may finish well before, not a fixed sleep.
+// A cheap hash of what the viewport looks like, so two moments can be compared without keeping both.
+function pixelHash(buf) {
+  let hash = 0x811c9dc5;
+  // Sample every seventh byte on a real screenshot (hundreds of KB) so the check stays cheap; a short
+  // buffer is read whole, so two tiny buffers can never collide by stepping over the one byte that changed.
+  const stride = buf.length > 4096 ? 7 : 1;
+  for (let i = 0; i < buf.length; i += stride) {
+    hash ^= buf[i];
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16) + ':' + buf.length;
+}
+
+// Ready means the pixels stopped moving, not that the DOM went quiet: a clock, a ticker or a live
+// region keeps mutating the DOM while the page looks the same, and that used to burn the whole ceiling.
+// Nothing here compares one round with another; it only asks whether this page has settled now.
 async function waitForReady(page, cfg, tag) {
   const started = Date.now();
   const deadline = started + (cfg.loadTimeoutMs || 20000);
-  let ok = true;
+  const quietMs = cfg.domQuietMs || 500;
+  const pollMs = cfg.pixelPollMs || 200;
+  const ceilingMs = cfg.settleCeilingMs || 3000;
+  let networkOk = true;
   try {
     await page.waitForLoadState('networkidle', { timeout: Math.max(1, deadline - Date.now()) });
   } catch (e) {
-    ok = false;
+    networkOk = false;
   }
-  if (ok) {
-    const stable = await waitForDomStable(page, Math.max(1, deadline - Date.now()), cfg.domQuietMs || 500);
-    if (!stable) ok = false;
+  // The DOM observer is the cheap first signal: a quiet DOM needs one matching frame, a busy one
+  // needs the quiet window itself, sampled.
+  const domQuiet = await waitForDomStable(page, Math.max(quietMs + pollMs, 1000), quietMs);
+  const needed = domQuiet ? 2 : Math.max(2, Math.ceil(quietMs / pollMs) + 1);
+  // The ceiling counts from the start of the wait, so the DOM probe is part of the budget, not on top of it.
+  const ceiling = Math.min(started + ceilingMs, deadline);
+  let last = '';
+  let matches = 0;
+  while (Date.now() < ceiling) {
+    // 'disabled' fast-forwards finite animations and rewinds infinite ones to their start, so a spinner
+    // does not make a settled page look unsettled; real content still arriving changes the pixels.
+    const buf = await page.screenshot({ animations: 'disabled', caret: 'hide' });
+    const hash = pixelHash(buf);
+    matches = hash === last ? matches + 1 : 0;
+    last = hash;
+    if (matches >= needed - 1) {
+      const waited = (Date.now() - started) / 1000;
+      const how = domQuiet ? 'network idle + DOM quiet' : 'network idle + pixels stable';
+      console.log('page ready : ' + tag + (networkOk ? ' ' + how : ' network still busy, pixels stable')
+        + ' in ' + waited.toFixed(1) + 's');
+      return true;
+    }
+    await new Promise((r) => setTimeout(r, pollMs));
   }
   const waited = (Date.now() - started) / 1000;
-  if (ok) {
-    console.log('page ready : ' + tag + ' network idle + DOM stable in ' + waited.toFixed(1) + 's');
-  } else {
-    console.log('page ready : ' + tag + ' gave up after ' + waited.toFixed(1) + 's (network never went idle or the DOM kept changing)');
-  }
-  return ok;
+  console.log('page ready : ' + tag + ' still animating after ' + waited.toFixed(1)
+    + 's - captured anyway');
+  return false;
 }
 
 // Pause the page, take the frame, let it run again. The page is frozen only around the shot: every click,
@@ -1184,6 +1222,7 @@ def _compose_motion(root, label, payload, mode):
 def _capture_options(root, label, url, themes, viewports, states, wait_selector, full_page, locale,
                      settle_ms=0, probe=False, pause=False, scroll_steps=0, storage_state=None,
                      load_timeout_ms=DEFAULT_LOAD_TIMEOUT_MS, dom_quiet_ms=DEFAULT_DOM_QUIET_MS,
+                     pixel_poll_ms=DEFAULT_PIXEL_POLL_MS, settle_ceiling_ms=DEFAULT_SETTLE_CEILING_MS,
                      motion="off"):
     """Everything the Playwright script needs, plus where the second frames go."""
     out_dir = os.path.abspath(os.path.join(root, "shots", label))
@@ -1200,6 +1239,8 @@ def _capture_options(root, label, url, themes, viewports, states, wait_selector,
         "storageState": os.path.abspath(storage_state) if storage_state else "",
         "loadTimeoutMs": int(load_timeout_ms),
         "domQuietMs": int(dom_quiet_ms),
+        "pixelPollMs": int(pixel_poll_ms),
+        "settleCeilingMs": int(settle_ceiling_ms),
         "motionMode": (motion or "off").strip().lower(),
         "motionDir": os.path.abspath(_motion_dir(root, label)),
         "motionFrames": MOTION_FRAMES,
@@ -1271,6 +1312,9 @@ def cmd_shots(args):
     settle_ms = getattr(args, "settle_ms", None) or cfg.get("settle_ms") or 0
     load_timeout_ms = getattr(args, "load_timeout", None) or cfg.get("load_timeout_ms") or DEFAULT_LOAD_TIMEOUT_MS
     dom_quiet_ms = getattr(args, "dom_quiet_ms", None) or cfg.get("dom_quiet_ms") or DEFAULT_DOM_QUIET_MS
+    pixel_poll_ms = getattr(args, "pixel_poll_ms", None) or cfg.get("pixel_poll_ms") or DEFAULT_PIXEL_POLL_MS
+    settle_ceiling_ms = (getattr(args, "settle_ceiling_ms", None) or cfg.get("settle_ceiling_ms")
+                         or DEFAULT_SETTLE_CEILING_MS)
     scroll_steps = getattr(args, "scroll", None)
     if scroll_steps is None:
         scroll_steps = cfg.get("scroll") or 0
@@ -1304,6 +1348,7 @@ def cmd_shots(args):
                                 locale, settle_ms=settle_ms, probe=probe, pause=pause,
                                 scroll_steps=int(scroll_steps or 0), storage_state=storage_state,
                                 load_timeout_ms=int(load_timeout_ms), dom_quiet_ms=int(dom_quiet_ms),
+                                pixel_poll_ms=int(pixel_poll_ms), settle_ceiling_ms=int(settle_ceiling_ms),
                                 motion=motion_mode if motion is None else motion)
 
     def recapture():
@@ -2123,6 +2168,8 @@ def cmd_start(args):
             no_server_wait=bool(getattr(args, "no_server_wait", False)),
             load_timeout=getattr(args, "load_timeout", None),
             dom_quiet_ms=getattr(args, "dom_quiet_ms", None),
+            pixel_poll_ms=getattr(args, "pixel_poll_ms", None),
+            settle_ceiling_ms=getattr(args, "settle_ceiling_ms", None),
             allow_transient=bool(getattr(args, "allow_transient", False)),
             no_auto_hold=bool(getattr(args, "no_auto_hold", False)),
             no_hold_check=bool(getattr(args, "no_hold_check", False)),
@@ -3731,6 +3778,10 @@ def main():
     s.add_argument("--url"); s.add_argument("--wait-selector"); s.add_argument("--viewports")
     s.add_argument("--rounds", type=int, default=4); s.add_argument("--themes"); s.add_argument("--full-page", action="store_true")
     s.add_argument("--locale", help="browser locale, e.g. en-US or ar-EG; recorded in manifest.json")
+    s.add_argument("--pixel-poll-ms", type=int,
+                   help=f"how often to sample the viewport while waiting for it to settle (default {DEFAULT_PIXEL_POLL_MS})")
+    s.add_argument("--settle-ceiling-ms", type=int,
+                   help=f"give up waiting for a page that never stops moving after this long (default {DEFAULT_SETTLE_CEILING_MS})")
     s.add_argument("--motion", choices=list(MOTION_MODES),
                    help="also record motion next to the stills: off (default), video, filmstrip, gif, apng")
     s.add_argument("--reviewer-mode", choices=["manual", "api", "subagent"],
@@ -3768,6 +3819,10 @@ def main():
     s.set_defaults(fn=cmd_state)
 
     s = sub.add_parser("shots"); s.add_argument("run_dir"); s.add_argument("label")
+    s.add_argument("--pixel-poll-ms", type=int,
+                   help=f"how often to sample the viewport while waiting for it to settle (default {DEFAULT_PIXEL_POLL_MS})")
+    s.add_argument("--settle-ceiling-ms", type=int,
+                   help=f"give up waiting for a page that never stops moving after this long (default {DEFAULT_SETTLE_CEILING_MS})")
     s.add_argument("--motion", choices=list(MOTION_MODES),
                    help="also record motion next to the stills: off (default), video, filmstrip, gif, apng")
     s.add_argument("--url"); s.add_argument("--wait-selector"); s.add_argument("--viewports")
@@ -3818,6 +3873,10 @@ def main():
     s.add_argument("--strict-delta", action="store_true", help="upload changed captures only without base viewport context")
     s.add_argument("--all-states", action="store_true", help="upload all captures even if unchanged")
     s.add_argument("--no-clip", action="store_true", help="do not copy prompt to clipboard")
+    s.add_argument("--pixel-poll-ms", type=int,
+                   help=f"how often to sample the viewport while waiting for it to settle (default {DEFAULT_PIXEL_POLL_MS})")
+    s.add_argument("--settle-ceiling-ms", type=int,
+                   help=f"give up waiting for a page that never stops moving after this long (default {DEFAULT_SETTLE_CEILING_MS})")
     s.add_argument("--motion", choices=list(MOTION_MODES),
                    help="also record motion next to the stills: off (default), video, filmstrip, gif, apng")
     s.add_argument("--reviewer-mode", choices=["manual", "api", "subagent"],

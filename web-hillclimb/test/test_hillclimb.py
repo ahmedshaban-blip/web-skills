@@ -1180,3 +1180,34 @@ class MotionWiring(Fixture):
         script = hc._PLAYWRIGHT_CAPTURE
         frame_line = next(line for line in script.splitlines() if "framePath, fullPage" in line)
         self.assertIn("animations: 'allow'", frame_line)
+
+
+class SettleOptions(Fixture):
+    """The pixel-stability wait is configurable and reaches the browser."""
+
+    def capture_options(self, *extra):
+        seen = {}
+
+        def fake(options):
+            seen.update(options)
+            return {"captured": [], "probes": [], "errors": [], "motion": {"mode": "off", "frames": [], "video": ""}}
+
+        with mock.patch.object(hc, "_run_playwright_capture", fake):
+            code, out = run_cli("shots", self.run, "0", "--no-hold-check", "--no-server-wait", *extra)
+        self.assertEqual(code, 0, out)
+        return seen
+
+    def test_the_defaults_are_a_short_ceiling(self):
+        seen = self.capture_options()
+        self.assertEqual(seen["pixelPollMs"], hc.DEFAULT_PIXEL_POLL_MS)
+        self.assertEqual(seen["settleCeilingMs"], hc.DEFAULT_SETTLE_CEILING_MS)
+        self.assertLess(hc.DEFAULT_SETTLE_CEILING_MS, hc.DEFAULT_LOAD_TIMEOUT_MS)
+
+    def test_the_flags_reach_the_browser(self):
+        seen = self.capture_options("--settle-ceiling-ms", "1500", "--pixel-poll-ms", "120")
+        self.assertEqual(seen["settleCeilingMs"], 1500)
+        self.assertEqual(seen["pixelPollMs"], 120)
+
+    def test_the_quiet_window_still_controls_the_wait(self):
+        seen = self.capture_options("--dom-quiet-ms", "250")
+        self.assertEqual(seen["domQuietMs"], 250)

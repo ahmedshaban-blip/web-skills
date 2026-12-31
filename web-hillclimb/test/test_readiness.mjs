@@ -29,7 +29,7 @@ class FakeMutationObserver {
 globalThis.MutationObserver = FakeMutationObserver;
 globalThis.document = { documentElement: {} };
 
-const code = source.slice(start, end) + '\nexport { waitForDomStable, waitForReady };\n';
+const code = source.slice(start, end) + '\nexport { waitForDomStable, waitForReady, pixelHash };\n';
 const mod = await import('data:text/javascript,' + encodeURIComponent(code));
 
 const results = [];
@@ -53,17 +53,39 @@ check('it waits until the deadline to say so', dt >= 650, `${dt}ms`);
 const logs = [];
 const realLog = console.log;
 console.log = (m) => logs.push(String(m));
-const readyPage = { evaluate: (fn, arg) => fn(arg), waitForLoadState: async () => {} };
-const ready = await mod.waitForReady(readyPage, { loadTimeoutMs: 1500, domQuietMs: 150 }, 'light/desktop');
-const slowPage = { evaluate: (fn, arg) => fn(arg), waitForLoadState: async () => { throw new Error('timeout'); } };
-const ready2 = await mod.waitForReady(slowPage, { loadTimeoutMs: 500, domQuietMs: 150 }, 'dark/mobile');
+// A still viewport: the same bytes every sample.
+const still = { evaluate: (fn, arg) => fn(arg), waitForLoadState: async () => {},
+  screenshot: async () => Buffer.from('same-frame-bytes') };
+// A viewport that never stops moving: different bytes every sample.
+let tick = 0;
+const moving = { evaluate: (fn, arg) => fn(arg), waitForLoadState: async () => {},
+  screenshot: async () => Buffer.from('frame-' + (tick += 1)) };
+const busyNet = { evaluate: (fn, arg) => fn(arg), waitForLoadState: async () => { throw new Error('timeout'); },
+  screenshot: async () => Buffer.from('same-frame-bytes') };
+t0 = Date.now();
+const ready = await mod.waitForReady(still, { loadTimeoutMs: 1500, domQuietMs: 150 }, 'light/desktop');
+const stillMs = Date.now() - t0;
+t0 = Date.now();
+const ready2 = await mod.waitForReady(busyNet, { loadTimeoutMs: 1500, domQuietMs: 150 }, 'dark/mobile');
+const busyNetMs = Date.now() - t0;
+t0 = Date.now();
+const ready3 = await mod.waitForReady(moving, { loadTimeoutMs: 5000, domQuietMs: 150, settleCeilingMs: 600 }, 'light/mobile');
+const movingMs = Date.now() - t0;
 console.log = realLog;
 
 check('ready when network idle and the DOM is stable', ready === true);
 check('the ready line names the capture and the wait',
-  logs.some((l) => l.includes('page ready : light/desktop') && l.includes('network idle + DOM stable')), logs[0]);
-check('not ready when the network never idles', ready2 === false);
-check('the give-up line says why', logs.some((l) => l.includes('gave up after') && l.includes('network never went idle')), logs[1]);
+  logs.some((l) => l.includes('page ready : light/desktop') && l.includes('network idle + DOM quiet')), logs[0]);
+check('a still page settles well under the ceiling', stillMs < 1500, `${stillMs}ms`);
+check('a busy network with still pixels is still ready', ready2 === true);
+check('and the line says which part was busy',
+  logs.some((l) => l.includes('network still busy, pixels stable')), logs[1]);
+check('a page that never stops moving is not ready', ready3 === false);
+check('it says the page is animating, not that the edit was missed',
+  logs.some((l) => l.includes('still animating after') && l.includes('captured anyway')), logs[2]);
+check('and it stops at its own ceiling, not the load timeout', movingMs < 2000, `${movingMs}ms`);
+check('pixelHash is stable for the same bytes', mod.pixelHash(Buffer.from('abc')) === mod.pixelHash(Buffer.from('abc')));
+check('pixelHash changes with the bytes', mod.pixelHash(Buffer.from('abc')) !== mod.pixelHash(Buffer.from('abd')));
 
 console.log(results.join('\n'));
 process.exit(results.some((r) => r.startsWith('FAIL')) ? 1 : 0);
