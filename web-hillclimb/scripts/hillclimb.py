@@ -2591,15 +2591,25 @@ def _url_hint(url):
     return os.path.splitext(parts[-1])[0].lower()
 
 
-def _relates_to_url(finding, hint):
-    """True when either end of a finding lives in a file named after the page under review."""
+def _related_rank(finding, hint):
+    """How closely a finding belongs to the page under review: 0 its own file, 1 only a shared file, 2 neither.
+
+    A timer hook shared by two pages (`hooks/useSplash.ts` imported by `app/splash/page.tsx` and
+    `app/login/page.tsx`) makes both look alike, so the page whose own file is named after the URL
+    has to outrank the neighbour that merely imports the same hook. The navigation side names the
+    page that leaves; the timer side may live in a shared hook.
+    """
     if not hint:
-        return True
-    for path in (finding["nav"][0], finding["timer"][0]):
-        parts = os.path.abspath(path).lower().replace(os.sep, "/").split("/")
-        if any(hint in part for part in parts):
-            return True
-    return False
+        return 0
+    sides = []
+    for key in ("nav", "timer"):
+        end = finding.get(key) or []
+        path = end[0] if end else ""
+        parts = os.path.abspath(path).lower().replace(os.sep, "/").split("/") if path else []
+        sides.append(any(hint in part for part in parts))
+    if sides[0]:
+        return 0
+    return 1 if sides[1] else 2
 
 
 def _rank_transient_candidates(index, findings, limit=AUTO_HOLD_MAX_CANDIDATES, url=None):
@@ -2609,8 +2619,9 @@ def _rank_transient_candidates(index, findings, limit=AUTO_HOLD_MAX_CANDIDATES, 
     for order, finding in enumerate(findings):
         item = dict(finding)
         item["tier"] = _candidate_tier(index, finding)
-        item["related"] = _relates_to_url(finding, hint)
-        ranked.append((0 if item["related"] else 1, item["tier"], order, item))
+        item["relation"] = _related_rank(finding, hint)
+        item["related"] = item["relation"] < 2
+        ranked.append((item["relation"], item["tier"], order, item))
     ranked.sort(key=lambda row: (row[0], row[1], row[2]))
     return [row[3] for row in ranked[:limit]]
 
