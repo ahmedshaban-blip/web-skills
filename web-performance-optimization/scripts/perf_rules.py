@@ -8,7 +8,8 @@ from pathlib import Path
 
 SKIP = {"node_modules", ".next", "dist", "build", "out", "coverage", ".git", "tests", "test",
         "__tests__", "e2e", "cypress", "stories", ".storybook", "generated", ".perf", ".turbo",
-        "public", "vendor"}
+        "public", "vendor", ".agent", ".claude", ".cursor", ".vscode", ".idea", ".cache", "tmp",
+        ".tmp", ".venv", "venv", "__pycache__"}
 EXT = {".js", ".jsx", ".ts", ".tsx", ".html", ".css"}
 HEAVY = ("moment", "lodash", "chart.js", "three", "rxjs", "antd", "@mui/material", "jquery",
          "gsap", "pdfjs-dist", "monaco-editor", "firebase")

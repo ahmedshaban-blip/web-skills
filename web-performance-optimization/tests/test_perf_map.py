@@ -132,3 +132,48 @@ class OtherProjectsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClientRenderedApp(unittest.TestCase):
+    """A Vite or CRA app has no route files, and its page is the root component."""
+
+    def build(self, root):
+        write(root, "package.json", json.dumps({"dependencies": {"react": "^19.0.0"}}))
+        write(root, "index.html", '<div id="root"></div><script type="module" src="/src/main.jsx"></script>')
+        write(root, "src/main.jsx", "import { createRoot } from 'react-dom/client';\n"
+                                    "import App from './App.jsx';\n"
+                                    "createRoot(document.getElementById('root')).render(<App />);\n")
+        write(root, "src/App.jsx", "export default function App() { return <main>Today</main>; }\n")
+
+    def test_the_root_component_is_the_page(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.build(root)
+            report = json.loads(run(root).stdout)
+            self.assertEqual([page["file"] for page in report["pages"]], ["src/App.jsx"])
+            self.assertEqual(report["pages"][0]["route"], "/")
+
+    def test_a_tool_artifact_is_not_the_page(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.build(root)
+            write(root, ".agent/motion-preview.html", "<html><body><h1>preview</h1></body></html>")
+            report = json.loads(run(root).stdout)
+            files = [page["file"] for page in report["pages"]]
+            self.assertEqual(files, ["src/App.jsx"])
+            self.assertFalse(any(".agent" in signal["file"] for signal in report["signals"]))
+
+
+class PageNamesAreWords(unittest.TestCase):
+    """Review and Overview are components, not pages; ProductPage is a page."""
+
+    def test_only_whole_words_name_a_page(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write(root, "package.json", json.dumps({"dependencies": {"react": "^19.0.0"}}))
+            write(root, "src/Review.tsx", "export const Review = () => <p>review</p>;\n")
+            write(root, "src/Overview.tsx", "export const Overview = () => <p>overview</p>;\n")
+            write(root, "src/ProductPage.tsx", "export const ProductPage = () => <p>page</p>;\n")
+            report = json.loads(run(root).stdout)
+            files = sorted(page["file"] for page in report["pages"])
+            self.assertEqual(files, ["src/ProductPage.tsx"])

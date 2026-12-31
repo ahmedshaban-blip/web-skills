@@ -324,3 +324,10 @@ test('design-auditor: routes to skills that exist here, and its tools read a rea
   assert.ok(skill.includes('Run from the skill folder (`design-auditor`)'), 'the run folder is still the wrong path');
   assert.ok(fs.existsSync(path.join(root, 'design-auditor', 'tests', 'test_auditor_gaps.py')), 'the tool fixes are not pinned');
 });
+
+test('web-performance-optimization: a client-rendered app reports its root component as the page', () => {
+  const skill = fs.readFileSync(path.join(root, 'web-performance-optimization', 'SKILL.md'), 'utf8');
+  assert.ok(skill.includes('the map reports the root component its entry mounts as the one page'), 'the SPA entry rule is gone');
+  assert.ok(skill.includes('`Review.tsx` and `Overview.tsx` are not'), 'the whole-word page-name rule is gone');
+  assert.ok(fs.existsSync(path.join(root, 'web-performance-optimization', 'tests', 'test_perf_map.py')), 'the map tests are gone');
+});
