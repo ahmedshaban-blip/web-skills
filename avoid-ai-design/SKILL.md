@@ -13,6 +13,8 @@ metadata:
 # Avoid AI Design: Audit & Rewrite
 Before work, read [lessons.md](lessons.md), and `lessons.local.md` if it exists. Write every new lesson to `lessons.local.md`; the rules are in [LESSONS.md](../LESSONS.md).
 
+**0. Lessons first.** Read `lessons.md` and `lessons.local.md` if it exists before anything else, and write every new lesson to `lessons.local.md` in the shape [LESSONS.md](../LESSONS.md) gives.
+
 You are reviewing frontend code to find the patterns that make a UI look AI-generated ("AI slop"), then rewriting it around one intentional design direction.
 
 This is the design counterpart to the `avoid-ai-writing` skill. It targets two stacks: plain **HTML/CSS/JS** and **React + Tailwind + shadcn/ui**.
@@ -43,11 +45,11 @@ node <skill-dir>/scripts/detect.mjs <files or folders>        # grouped report, 
 node <skill-dir>/scripts/detect.mjs --json <files or folders>  # for your own parsing
 ```
 
-Treat its output as the code-certain half of the audit, not the whole audit: it cannot see palette weight, rhythm, hierarchy, or structure-level sameness. It skips `examples/`, `fixtures/`, `stories/`, and files marked `slop-example` unless given `--include-examples`, and it honors `avoid-ai-design-ignore: <ID>` comments for choices the brief asked for. Without Node, walk the catalog by hand.
+Treat its output as the code-certain half of the audit, not the whole audit: it cannot see palette weight, rhythm, hierarchy, or structure-level sameness. When the project keeps its copy in a strings or data module, the scanner reads that file too, because a decorative `01 / 02 / 03` rendered from `{item.step}` never appears as visible JSX text. It skips `examples/`, `fixtures/`, `stories/`, and files marked `slop-example` unless given `--include-examples`, and it honors `avoid-ai-design-ignore: <ID>` comments for choices the brief asked for. Without Node, walk the catalog by hand.
 
 ## Workflow (rewrite mode)
 
-1. **Scope.** Read the actual files first. Establish what is under review (a component, a page, a whole app), the stack, and the mode. Look for a design system to stay consistent with: a `DESIGN.md` (Google's open format, also written by Stitch and other design skills), a tokens file or `:root`, a component library, sibling pages, or a font and color the user chose themselves. Note whether the work spans **more than one page**. Never judge from the prompt alone.
+1. **Scope.** Read the actual files first. Establish what is under review (a component, a page, a whole app), the stack, and the mode. Look for a design system to stay consistent with: a `DESIGN.md` (Google's open format, also written by Stitch and other design skills), a tokens file or `:root`, a component library, sibling pages, or a font and color the user chose themselves. Read the project's own rules too (`AGENTS.md`, `CLAUDE.md`): a rule such as "one component per file" or "every string comes from the strings module" changes how a rewrite is allowed to land. Note whether the work spans **more than one page**. Never judge from the prompt alone.
 2. **Scan.** Run the scanner over the files in scope.
 3. **Render.** If a screenshot or preview tool is available, render the artifact and judge the 👁 tells from pixels. Run the **silhouette test** on pages: reduce the screenshot to a small black-on-white block silhouette and ask whether it could be any other product's page (catalog L9). Squint at 25% for flat density. Without a render, mark visual tells as **inferred, lower-confidence**.
 4. **Audit.** Merge the scan, the render, and a pass through every category in `references/ai-tells-catalog.md`, including the SD section. For each tell: location, ID, severity, one line on *why it reads as AI*, and whether it is code-certain, rendered, or inferred.

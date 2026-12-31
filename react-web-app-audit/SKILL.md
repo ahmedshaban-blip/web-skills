@@ -6,6 +6,8 @@ description: Audits React web apps for correctness, security, accessibility, per
 # React Web App Audit
 Before work, read [lessons.md](lessons.md), and `lessons.local.md` if it exists. Write every new lesson to `lessons.local.md`; the rules are in [LESSONS.md](../LESSONS.md).
 
+**0. Lessons first.** Read `lessons.md` and `lessons.local.md` if it exists before anything else, and write every new lesson to `lessons.local.md` in the shape [LESSONS.md](../LESSONS.md) gives. A run that skipped this is incomplete, so it is a step here and not a sentence above the steps.
+
 Perform an evidence-based, read-only audit of a React web application. Inspect the repository, run safe local checks when available, and report concrete findings with file and line evidence. Keep verified defects separate from risks that require manual or runtime verification.
 
 This skill is for auditing and assessment. It must not implement fixes, change dependencies, rewrite files, mutate Git state, deploy, publish, or use production services.
@@ -29,10 +31,12 @@ Do not use it as a replacement for a feature implementation task. Do not apply f
 - Keep the audit local and read-only by default.
 - Do not run `npm install`, `npm update`, `npm upgrade`, `yarn install --mode update`, `pnpm update`, or modify `package.json` or any lockfile during the audit.
 - Do not rewrite files, run formatters in write mode, run migrations, commit, push, deploy, publish, or update remote configuration.
+- The audit may write two things and nothing else: `.agent/react-web-app-audit/` for its own notes, and the build output the project's own build command produces. Add `.agent/` to the project's `.gitignore` before the first write, and name both in the report so the reader knows the tree changed.
 - Do not call production APIs, use real credentials, or test against production accounts.
 - Do not read secret values. Secret-like values must be redacted from evidence and reports.
 - Do not claim a check passed unless the command was executed and its result was observed.
-- If a required SDK, dependency, browser, device, service, or environment variable is unavailable, classify the item as `BLOCKED` and state the exact blocker.
+- If a required SDK, dependency, browser, device, service, or environment variable is unavailable, record the item as `not run` with the exact reason and carry on with the checks that do not need it.
+- A check that needs a browser or a deployed environment is `not run (no browser)` and does not by itself make the verdict BLOCKED. BLOCKED is for a check the conclusion depends on, and the report names which conclusion that was.
 - Preserve the project's current dependency, framework, and tool versions.
 
 ## Severity Model
@@ -52,7 +56,7 @@ Every finding must include: severity, category, file and line when available, ev
 Before running project code:
 
 1. Identify the requested scope: full application, changed files, a specific feature, a route, or a production release candidate.
-2. Record the current revision and working-tree state without changing them.
+2. Record the current revision and working-tree state without changing them. When the project is not a git repository, record the directory name and today's date instead and say so in the report; never initialise one to get a revision.
 3. Read applicable repository instructions: `AGENTS.md`, `GEMINI.md`, `CLAUDE.md`, `README.md`, contribution docs, and CI configuration.
 4. Inspect `package.json`, the lockfile, TypeScript configuration, lint configuration, test configuration, routing, environment files by name only, and deployment configuration.
 5. Identify the package manager and canonical scripts. Use the existing npm, pnpm, yarn, Bun, Nx, Turborepo, or other workspace command instead of guessing.
@@ -77,6 +81,18 @@ Inspect the source tree and map the application before judging it:
 - CI/CD, hosting, headers, CSP, environment variables, and release scripts.
 
 Trace risky behavior through definitions, callers, API boundaries, state transitions, storage, error paths, and tests. Do not review a component in isolation when its behavior crosses application layers.
+
+Run these before reading files one by one, and keep the output in `.agent/react-web-app-audit/map.md` so each file is opened once:
+
+```text
+rg -n "createBrowserRouter|createRoot|<Route|routes=" src
+rg -n "fetch\(|axios|useQuery|useSWR" src
+rg -n "useState|useReducer|createContext|useContext|zustand|redux" src
+rg -n "localStorage|sessionStorage|indexedDB|document.cookie" src
+rg -n "dangerouslySetInnerHTML|innerHTML|eval\(|new Function" src
+rg -n "import.meta.env|process.env" src
+rg --files src | xargs wc -l | sort -rn | head -20
+```
 
 **Completion criterion:** every major application surface and the relevant end-to-end boundaries are identified.
 
@@ -107,7 +123,7 @@ bun run typecheck
 bun run build
 ```
 
-Do not run `npm install`, `pnpm install`, `yarn install`, `bun install`, or a dependency upgrade to make a gate run. If the required local dependency is missing, mark the gate `BLOCKED`.
+Do not run `npm install`, `pnpm install`, `yarn install`, `bun install`, or a dependency upgrade to make a gate run. If the required local dependency is missing, record the gate as `not installed` and keep auditing the source; a fresh clone is not a blocked audit, and the report says which gates could not run and why.
 
 Review results by diagnostic identity, not only by count:
 
@@ -118,6 +134,8 @@ Review results by diagnostic identity, not only by count:
 - Build warnings that affect runtime behavior, bundle size, accessibility, or compatibility.
 
 A nonzero exit code is evidence of a gate failure, but does not prove that the current change caused it.
+
+The gates are not equal. `build`, `typecheck` and `test` are blocking: a failure there is a FAIL in the verdict. `lint` is housekeeping: it is reported with its diagnostics and becomes a Low finding at most, and on its own it never decides the verdict.
 
 **Completion criterion:** lint, typecheck, build, suppression, and baseline-attribution results are recorded.
 
@@ -347,7 +365,7 @@ A valid finding must contain:
 
 ### Fix Prompt Requirements
 
-The report must include one copy-ready `Fix prompt` for every finding, including Info recommendations when an implementation is useful. The prompt must be self-contained and must not require the user to reconstruct missing context.
+The report includes one copy-ready `Fix prompt` for every Critical, High and Medium finding. A Low or Info finding carries the same fields and one sentence of correction direction, without the prompt block; ten full prompts for ten small findings is a document nobody reads. The prompt must be self-contained and must not require the user to reconstruct missing context.
 
 Each fix prompt must include:
 
@@ -395,6 +413,8 @@ Verification:
 ```
 
 Do not execute the fix prompt during the audit. The audit remains read-only; the prompt is handed to the user or a separate implementation Agent.
+
+When `.agent/web-security-testing/` or `.agent/web-performance-optimization/` already holds a report on this project, read it first: one finding per cause, and cite that report instead of filing the same `path:line` under a second symptom.
 
 ## Required Report Format
 
@@ -492,6 +512,6 @@ Never convert `FAIL` or `BLOCKED` to `PASS` because most checks succeeded.
 - [ ] React correctness, state, forms, navigation, persistence, and error paths are reviewed.
 - [ ] Performance, UX, accessibility, localization, SEO, and browser compatibility are reviewed.
 - [ ] CI, environment separation, observability, and release risks are reviewed.
-- [ ] Every finding has location, evidence, impact, recommendation, confidence, status, and a complete fix prompt.
+- [ ] Every Critical, High and Medium finding has location, evidence, impact, recommendation, confidence, status, and a complete fix prompt; every Low and Info finding carries the fields and one line of direction.
 - [ ] Final verdict is `PASS`, `PASS WITH NON-BLOCKING ISSUES`, `BLOCKED`, `FAIL`, or `RELEASE NOT RECOMMENDED`.
 - [ ] No source, dependency, lockfile, Git, deployment, or remote state was changed.

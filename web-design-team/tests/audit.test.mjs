@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -164,4 +165,21 @@ test('without a brief the audit refuses to evaluate', async () => {
   assert.equal(result.blocked, true);
   assert.match(result.skipped[0].reason, /brief/);
   assert.equal(readBrief(path.join(FIXTURES, 'clean', 'brief.md')).complete, true);
+});
+
+test('a grade with skipped checks is marked provisional', async () => {
+  const result = await audit({ src: [path.join(FIXTURES, 'clean', 'src')], brief: path.join(FIXTURES, 'clean', 'brief.md') }, { playwright: null, axe: null });
+  assert.ok(result.report.checks.some((check) => check.status === 'skipped'));
+  assert.match(result.report.summary, /provisional/);
+});
+
+test('a css file is read for its custom properties', async () => {
+  const css = ':root { --surface: #f4efe6; --ink: #1a1a1a; }';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tokens-'));
+  const file = path.join(dir, 'index.css');
+  fs.writeFileSync(file, css);
+  const result = await audit({ src: [], brief: path.join(FIXTURES, 'clean', 'brief.md'), tokens: file }, { playwright: null, axe: null });
+  const check = result.report.checks.find((entry) => entry.id === 'tokens');
+  assert.equal(check.status, 'measured');
+  assert.match(check.reason, /css custom properties/);
 });

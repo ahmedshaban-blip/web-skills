@@ -19,6 +19,6 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test tools/install-skills/test/*.test.mjs tools/validate-lessons.test.mjs"
+    "test": "node --test tools/install-skills/test/*.test.mjs tools/validate-lessons.test.mjs tools/skill-contracts.test.mjs"
   }
 }
