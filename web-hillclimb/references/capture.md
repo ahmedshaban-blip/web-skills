@@ -90,7 +90,7 @@ hc state add "filtered-list" --text "Apply" --fill "css=#search=cairo" --reset e
 Two conditions, and the wait ends as soon as both hold:
 
 1. The dev server answers a request for the configured URL (`dev server : answered in …`). That request is what makes a dev server compile the edited route. No answer in 5s is reported and the capture continues anyway; `--no-server-wait` skips it.
-2. The page itself is quiet: Playwright `networkidle`, then no DOM mutation for `--dom-quiet-ms` (default 500), reported as `page ready : … network idle + DOM stable in …`.
+2. The page has settled: Playwright `networkidle`, then the viewport is sampled every `--pixel-poll-ms` (200ms) and the wait ends as soon as the picture stops moving for `--dom-quiet-ms` (500ms), reported as `page ready : … network idle + DOM quiet in 1.3s`. A `MutationObserver` runs alongside as the cheap first signal; the pixels are what decide, so a page whose DOM keeps ticking (a clock, a ticker, a live region) settles as soon as it looks still (`network idle + pixels stable`). A page that genuinely never stops moving stops at `--settle-ceiling-ms` (3s) and says `still animating after 3.1s - captured anyway`. Nothing here compares one round with another: it only asks whether this page has settled now.
 
 `--load-timeout` (default 20000) is the ceiling for step 2, not a sleep. `--wait-selector` runs before both and stays an extra condition; `--settle-ms` is an optional extra pause and defaults to 0.
 
