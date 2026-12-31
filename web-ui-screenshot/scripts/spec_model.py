@@ -13,6 +13,7 @@ Node keys (short on purpose - they are paid for in tokens):
 
 import hashlib
 import json
+import os
 import re
 
 SPEC_VERSION = 1
@@ -176,6 +177,9 @@ def dumps(spec, indent=None):
 
 def dump(spec, path, indent=None):
     text = dumps(spec, indent=indent)
+    directory = os.path.dirname(str(path))
+    if directory:
+        os.makedirs(directory, exist_ok=True)
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(text + "\n")
     return text

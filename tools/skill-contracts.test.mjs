@@ -339,3 +339,12 @@ test('web-ads-integration: its own examples pass its pre-flight, and a site with
   const skill = fs.readFileSync(path.join(root, 'web-ads-integration', 'SKILL.md'), 'utf8');
   assert.ok(skill.includes('no ad integration in this project'), 'the empty-site pre-flight rule is missing');
 });
+
+test('web-ui-screenshot: a Chrome on the machine is enough, and check reads a raw dump', () => {
+  const dom = fs.readFileSync(path.join(root, 'web-ui-screenshot', 'scripts', 'dom.js'), 'utf8');
+  assert.ok(dom.includes("channel: 'chrome'"), 'the launcher no longer tries the installed Chrome');
+  assert.ok(dom.includes('importFrom'), 'playwright is still resolved from the skill folder only');
+  const wspec = fs.readFileSync(path.join(root, 'web-ui-screenshot', 'scripts', 'wspec.py'), 'utf8');
+  assert.ok(wspec.includes('"elements" in raw'), 'check no longer accepts a raw dom.js dump');
+  assert.ok(!wspec.includes('fspec approve'), 'the error message still names a command that does not exist');
+});
