@@ -63,11 +63,11 @@ When a page is evaluated rather than built, the audit layer runs in ten stages a
 
 ```sh
 node scripts/audit.mjs --brief .agent/design/<page>.md --src src \
-  --tailwind tailwind.config.js --tokens tokens.json \
+  --tailwind tailwind.config.js --tokens tokens.json|src/index.css \
   --url http://localhost:3000/<page> --out .audit/report.json --prev .audit/last.json
 ```
 
-It prints at most 20 lines, and that summary is what you read; a screenshot is opened only when a finding needs eyes on it. Every finding carries `file:line`, a measured value or a screenshot crop, and a finding with none of the three does not count. Playwright and axe are optional: a check that could not run is reported as skipped with its reason, never as passed. The stages, the report schema and the token budget: [audit.md](references/audit.md), [evidence.md](references/evidence.md), [matrix.md](references/matrix.md), [tokens-audit.md](references/tokens-audit.md).
+It prints at most 20 lines, and that summary is what you read; a screenshot is opened only when a finding needs eyes on it. Every finding carries `file:line`, a measured value or a screenshot crop, and a finding with none of the three does not count. Playwright and axe are optional: a check that could not run is reported as skipped with its reason, never as passed. `--tokens` takes the JSON token file or the project's CSS: a `.css` path is read for its `:root` custom properties, which is where a Vite app keeps them. The token check is where the design grade comes from, so a run with no `--tokens` grades design on the source scan alone: that grade is printed with `(provisional: N check(s) did not run, so no grade here is a pass)` and must be reported that way, never as a pass. The stages, the report schema and the token budget: [audit.md](references/audit.md), [evidence.md](references/evidence.md), [matrix.md](references/matrix.md), [tokens-audit.md](references/tokens-audit.md).
 
 ## Capture before the council
 

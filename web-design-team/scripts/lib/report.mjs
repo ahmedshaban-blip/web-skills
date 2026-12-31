@@ -31,7 +31,10 @@ export function buildReport({ meta, brief, checks, findings, skipped }) {
     estimated,
     summary: `${findings.length} finding(s), ${checks.filter((c) => c.status === 'measured').length} check(s) measured, `
       + `${checks.filter((c) => c.status === 'skipped').length} skipped, grade `
-      + grades.map((g) => `${g.dimension} ${g.grade}`).join(' '),
+      + grades.map((g) => `${g.dimension} ${g.grade}`).join(' ')
+      + (checks.some((c) => c.status === 'skipped')
+        ? ` (provisional: ${checks.filter((c) => c.status === 'skipped').length} check(s) did not run, so no grade here is a pass)`
+        : ''),
   };
 }
 

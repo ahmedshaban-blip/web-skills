@@ -96,9 +96,9 @@ export async function audit(args, deps = {}) {
   findings.push(...offScaleClasses(files, spacing));
 
   if (args.tokens && exists(args.tokens)) {
-    const tokens = JSON.parse(readFile(args.tokens));
+    const tokens = /\.css$/i.test(args.tokens) ? cssTokens(readFile(args.tokens)) : JSON.parse(readFile(args.tokens));
     findings.push(...auditTokens(tokens, files.map((file) => file.text).join('\n')));
-    checks.push({ id: 'tokens', status: 'measured', reason: 'the token file was audited' });
+    checks.push({ id: 'tokens', status: 'measured', reason: /\.css$/i.test(args.tokens) ? 'the css custom properties were audited' : 'the token file was audited' });
   } else {
     checks.push({ id: 'tokens', status: 'skipped', reason: 'no token file given' });
     skipped.push({ check: 'tokens', reason: 'no token file given' });
@@ -142,10 +142,18 @@ export async function audit(args, deps = {}) {
   return { blocked: false, report, checks, findings, skipped, brief };
 }
 
+// A project that keeps its tokens in CSS custom properties is the common case for
+// a Vite app; the JSON token file was the only form the runner accepted before.
+function cssTokens(css) {
+  const colors = {};
+  for (const match of css.matchAll(/(--[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{3,8})\b/g)) colors[match[1]] = match[2];
+  return { colors };
+}
+
 async function main() {
   const args = parseArgs(process.argv);
   if (args.help) {
-    console.log('node scripts/audit.mjs --brief .agent/design/page.md --src src [--url http://localhost:3000] [--tokens tokens.json] [--tailwind tailwind.config.js] [--out .audit/report.json] [--prev .audit/last.json] [--strict]');
+    console.log('node scripts/audit.mjs --brief .agent/design/page.md --src src [--url http://localhost:3000] [--tokens tokens.json|src/index.css] [--tailwind tailwind.config.js] [--out .audit/report.json] [--prev .audit/last.json] [--strict]');
     return;
   }
   const result = await audit(args);
