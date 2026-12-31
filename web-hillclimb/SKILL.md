@@ -198,13 +198,6 @@ hc html [round] [--summary] [--embed] [--open]     # Slider + Hold + 2-Color Dif
 
 `--wait-selector` still runs first and stays an additional condition, and `--settle-ms` is an extra pause for anyone who wants one (it is 0 by default now).
 
-**The run fingerprints the DOM every round.** Each base capture hashes its structure and visible labels into `rounds/<label>/dom.json` and compares with the nearest earlier round:
-
-- different → `dom fingerprint: 2 of 4 capture(s) differ from round 1`
-- identical → `DOM UNCHANGED: all 4 capture(s) have the same structure and labels as round 1. If you changed the markup, the edit did not reach the page: check the dev server and capture again before judging these images. A CSS-only change looks exactly like this.`
-
-That warning is the one to act on: it means the images in front of the reviewer may not contain the edit at all. It is a warning, never a stop, because a CSS-only change leaves the DOM identical.
-
 **`hc html` writes the page a person actually reads.** `hc html <round>` writes `<run>/review-<round>.html` for one round; `hc html --summary`, or no label once the climb is complete, writes `<run>/review-summary.html` for the whole climb. The page carries, as far as the data goes: a **Scores** table (baseline against the final, or against the target round, when both carry a score), the **Progression Timeline** (each round's outcome, blind pick, skeptic verdict and reason; summary mode, or `--all-rounds` on a single round), a **Captures** section that pairs each kept/candidate image with a slider, a press-and-hold and a 2-color diff, then **Reviewer Notes**, **Open Findings**, **Regressions** and **Strengths to Keep**. `--embed` inlines the images so the one file can be shared as it is; `--open` opens it in the browser.
 
 **A page behind a login** is captured with `--storage-state <file>`, a Playwright `storageState` JSON (cookies + localStorage) that the browser context loads. Without the flag the context starts clean, exactly as before, and a protected route captures as its login page.

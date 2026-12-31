@@ -833,17 +833,6 @@ async function domState(page) {
   });
 }
 
-// A short, stable fingerprint of what the page shows: enough to tell two rounds apart without images.
-function domFingerprint(dom) {
-  const text = JSON.stringify({ sig: (dom && dom.sig) || [], labels: (dom && dom.labels) || [] });
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash.toString(16).padStart(8, '0');
-}
-
 // Resolve as soon as the DOM stops changing: no mutation for `quietMs`, or false at the deadline.
 async function waitForDomStable(page, timeoutMs, quietMs) {
   return await page.evaluate(([timeout, quiet]) => new Promise((resolve) => {
@@ -966,11 +955,10 @@ try {
         console.error('WARNING: ' + theme + '/' + vp.name + ': the page left ' + cfg.url + ' before the baseline');
       }
       await shot(page, cdp, { path: basePath, fullPage: fullPage, animations: 'disabled' });
-      captured.push({ file: theme + '/' + vp.name + '.png', theme: theme, viewport: vp.name, state: 'default', width: vp.width, height: vp.height, paused: Boolean(cdp), dom: baseFingerprint });
+      captured.push({ file: theme + '/' + vp.name + '.png', theme: theme, viewport: vp.name, state: 'default', width: vp.width, height: vp.height, paused: Boolean(cdp) });
       console.log('captured ' + basePath + ' (' + vp.width + 'x' + vp.height + ', ' + theme + ')');
 
       const baseDom = await domState(page);
-      const baseFingerprint = domFingerprint(baseDom);
       if (cfg.probeMs) {
         await page.waitForTimeout(cfg.probeMs);
         await fs.mkdir(cfg.probeDir, { recursive: true });
@@ -1253,11 +1241,6 @@ def cmd_shots(args):
         transient.append({"image": entry.get("file"), "verdict": verdict, "reason": info.get("reason"),
                           "delay_s": info.get("delay_s")})
 
-    fingerprints = _dom_fingerprints(captured_images)
-    previous_label, dom_report = _compare_dom_fingerprints(root, label, fingerprints)
-    if previous_label:
-        print(dom_report)
-
     manifest = {
         "label": label, "when": now(), "url": url, "themes": themes,
         "viewports": viewports, "states": [s.get("name") for s in states],
@@ -1267,69 +1250,8 @@ def cmd_shots(args):
         "settle_ms": int(settle_ms),
         "images": captured_images,
         "transient": transient,
-        "dom": fingerprints,
-        "dom_compared_with": previous_label,
     }
     dump(os.path.join(out_dir, "manifest.json"), manifest)
-
-
-def _dom_fingerprints(captured):
-    """{theme/viewport: fingerprint} for every base capture that reported one."""
-    out = {}
-    for entry in captured or []:
-        fp = entry.get("dom")
-        if not fp or entry.get("state") != "default":
-            continue
-        out[f"{entry.get('theme')}/{entry.get('viewport')}"] = fp
-    return out
-
-
-def _dom_file(root, label):
-    return os.path.join(rd(root, label), "dom.json")
-
-
-def _previous_dom_label(root, label):
-    """The nearest earlier numeric round that stored a DOM fingerprint, or None."""
-    rounds_dir = os.path.join(root, "rounds")
-    if not str(label).isdigit() or not os.path.isdir(rounds_dir):
-        return None
-    earlier = []
-    for name in os.listdir(rounds_dir):
-        if name.isdigit() and int(name) < int(label) and os.path.isfile(_dom_file(root, name)):
-            earlier.append(int(name))
-    return str(max(earlier)) if earlier else None
-
-
-def _compare_dom_fingerprints(root, label, fingerprints):
-    """Write this round's fingerprints and say plainly when the page did not change since the last one.
-
-    The same structure and the same labels as the previous round means the edit did not reach the page. A
-    CSS-only change looks the same way, which is why this is a warning and never a stop.
-    """
-    previous = _previous_dom_label(root, label)
-    payload = {"label": label, "when": now(), "dom": fingerprints, "compared_with": previous}
-    previous_fingerprints = {}
-    if previous:
-        try:
-            previous_fingerprints = (load(_dom_file(root, previous)) or {}).get("dom") or {}
-        except Exception:
-            previous_fingerprints = {}
-    shared = [key for key in fingerprints if key in previous_fingerprints]
-    same = [key for key in shared if fingerprints[key] == previous_fingerprints[key]]
-    changed = [key for key in shared if fingerprints[key] != previous_fingerprints[key]]
-    payload["same"] = same
-    payload["changed"] = changed
-    os.makedirs(rd(root, label), exist_ok=True)
-    dump(_dom_file(root, label), payload)
-    if not previous or not shared:
-        return previous, ""
-    if not changed:
-        return previous, (
-            f"DOM UNCHANGED: all {len(same)} capture(s) have the same structure and labels as round {previous}. "
-            "If you changed the markup, the edit did not reach the page: check the dev server and capture again "
-            "before judging these images. A CSS-only change looks exactly like this."
-        )
-    return previous, f"dom fingerprint: {len(changed)} of {len(shared)} capture(s) differ from round {previous}"
 
 
 def _first_probe(payload, out_dir):

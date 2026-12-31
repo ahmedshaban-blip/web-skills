@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = fs.readFileSync(path.join(here, '..', 'scripts', 'hillclimb.py'), 'utf8');
-const START = '// A short, stable fingerprint';
+const START = '// Resolve as soon as the DOM stops changing';
 const END = '// Pause the page, take the frame';
 const start = source.indexOf(START);
 const end = source.indexOf(END);
@@ -29,19 +29,12 @@ class FakeMutationObserver {
 globalThis.MutationObserver = FakeMutationObserver;
 globalThis.document = { documentElement: {} };
 
-const code = source.slice(start, end) + '\nexport { domFingerprint, waitForDomStable, waitForReady };\n';
+const code = source.slice(start, end) + '\nexport { waitForDomStable, waitForReady };\n';
 const mod = await import('data:text/javascript,' + encodeURIComponent(code));
 
 const results = [];
 const check = (name, ok, detail = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' :: ' + detail : ''}`);
 const page = { evaluate: (fn, arg) => fn(arg) };
-
-const a = mod.domFingerprint({ sig: ['button|1,2,3x4'], labels: ['Save'] });
-const b = mod.domFingerprint({ sig: ['button|1,2,3x4'], labels: ['Save'] });
-const c = mod.domFingerprint({ sig: ['button|1,2,3x4'], labels: ['Cancel'] });
-check('fingerprint is deterministic', a === b, a);
-check('fingerprint changes with the labels', a !== c);
-check('fingerprint is eight hex characters', /^[0-9a-f]{8}$/.test(a), a);
 
 let t0 = Date.now();
 let stable = await mod.waitForDomStable(page, 1500, 200);
