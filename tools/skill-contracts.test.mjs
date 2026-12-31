@@ -230,3 +230,32 @@ test('web-security-testing: the report has a path and a verdict', () => {
   assert.match(text, /\.agent\/web-security-testing\/report\.md/);
   assert.match(text, /`NO FINDINGS`, `FINDINGS`, or `BLOCKED`/);
 });
+
+test('avoid-ai-design: the scanner finds decorative numerals that live in the copy module', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sd6-'));
+  fs.writeFileSync(
+    path.join(dir, 'strings.ts'),
+    "export const s = { features: [{ step: '01' }, { step: '02' }, { step: '03' }] };",
+  );
+  fs.writeFileSync(
+    path.join(dir, 'Cards.tsx'),
+    'export function C() { return <ul>{s.features.map((f) => <li><span>{f.step}</span></li>)}</ul>; }',
+  );
+  const run = spawnSync('node', [path.join(root, 'avoid-ai-design', 'scripts', 'detect.mjs'), '--json', dir], {
+    encoding: 'utf8',
+  });
+  const report = JSON.parse(run.stdout);
+  assert.ok(
+    report.findings.some((finding) => finding.id === 'SD6'),
+    'SD6 did not fire on numerals held in a strings module',
+  );
+});
+
+test('avoid-ai-design: lessons is a step and the project rules are read', () => {
+  const text = read('avoid-ai-design');
+  assert.match(text, /\*\*0\. Lessons first\.\*\*/);
+  assert.match(text, /Read the project's own rules too/);
+  assert.match(text, /the scanner reads that file too/);
+});

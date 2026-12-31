@@ -198,7 +198,15 @@ const RULES = [
     } },
   { id: "SD6", sev: "P1", name: "Decorative 01 / 02 / 03 markers",
     why: "Two-digit numerals are only information when the content is a real sequence; otherwise they are decoration.",
-    run(ctx) { const h = [...matches(ctx.visible, />\s*[\/\[(#]?\s*0[1-9]\s*[\])]?\s*</)].map((m) => ({ idx: m.index })); return h.length >= 3 ? h : []; } },
+    run(ctx) {
+      const inJsx = [...matches(ctx.visible, />\s*[\/\[(#]?\s*0[1-9]\s*[\])]?\s*</)].map((m) => ({ idx: m.index }));
+      if (inJsx.length >= 3) return inJsx;
+      // The numerals often live in the copy module, not in the JSX: a project
+      // that keeps its strings in one file renders `{item.step}` and the tell
+      // never appears as visible text.
+      const asData = [...matches(ctx.text, /(?:step|index|ordinal|number)\s*:\s*['"]0[1-9]['"]/gi)].map((m) => ({ idx: m.index }));
+      return asData.length >= 3 ? asData : [];
+    } },
   { id: "SD7", sev: "P2", name: "Fake window chrome (three traffic-light dots)",
     why: "A code or product window wearing macOS dots is the stock 'product shot' of generated heroes.",
     run(ctx) {
