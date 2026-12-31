@@ -238,6 +238,17 @@ class M6Phantom(Fixture):
 # ---------- M-api: Model family guard ----------
 
 class ApiGuard(unittest.TestCase):
+    def test_a_whitespace_only_key_is_not_a_key(self):
+        saved = os.environ.get("GEMINI_API_KEY")
+        os.environ["GEMINI_API_KEY"] = "   "
+        try:
+            self.assertEqual(hc._detect_api_providers(), [])
+        finally:
+            if saved is None:
+                os.environ.pop("GEMINI_API_KEY", None)
+            else:
+                os.environ["GEMINI_API_KEY"] = saved
+
     def test_gemini_refused_when_orchestrator_is_gemini(self):
         old = os.environ.get("HILLCLIMB_ORCHESTRATOR")
         os.environ["HILLCLIMB_ORCHESTRATOR"] = "gemini"
@@ -375,6 +386,149 @@ class DestructiveStateGuard(Fixture):
         code, out = self.add("filters", "--text", "Filters", "--reset", "click_again")
         self.assertEqual(code, 0, out)
         self.assertEqual(self.load("config.json")["states"][0]["reset"], "click_again")
+
+
+# ---------- Capture gaps: build freshness, nested states, saved session ----------
+
+class ServerWait(Fixture):
+    def serve(self):
+        import http.server
+        import socketserver
+        import threading
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"ok")
+
+            def log_message(self, *args):
+                pass
+
+        server = socketserver.TCPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_address[1]}/x"
+
+    def test_a_running_server_answers_at_once(self):
+        url = self.serve()
+        self.assertTrue(hc._dev_server_ready(url, timeout=5))
+
+    def test_a_dead_server_returns_false_after_the_timeout(self):
+        import socket
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+        self.assertFalse(hc._dev_server_ready(f"http://127.0.0.1:{port}/x", timeout=1))
+
+    def test_the_capture_waits_and_says_so(self):
+        url = self.serve()
+        cfg = self.load("config.json")
+        cfg["url"] = url
+        hc.dump(os.path.join(self.run, "config.json"), cfg)
+        seen = {}
+
+        def fake_capture(options):
+            seen.update(options)
+            return {"captured": [], "probes": [], "errors": []}
+
+        with mock.patch.object(hc, "_run_playwright_capture", fake_capture):
+            code, out = run_cli("shots", self.run, "0", "--no-hold-check")
+        self.assertEqual(code, 0, out)
+        self.assertIn("dev server : answered in", out)
+        self.assertIn(url, out)
+        self.assertIn("http://127.0.0.1", seen.get("url", ""))
+
+    def test_no_server_wait_skips_the_check(self):
+        seen = {}
+
+        def fake_capture(options):
+            seen.update(options)
+            return {"captured": [], "probes": [], "errors": []}
+
+        with mock.patch.object(hc, "_run_playwright_capture", fake_capture):
+            code, out = run_cli("shots", self.run, "0", "--no-hold-check", "--no-server-wait")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("dev server :", out)
+        self.assertIn("url", seen)
+
+
+class SavedSession(Fixture):
+    def fake_capture(self, seen):
+        def inner(options):
+            seen.update(options)
+            return {"captured": [], "probes": [], "errors": []}
+        return inner
+
+    def test_a_saved_session_reaches_the_browser_context(self):
+        state = self.write("state.json", '{"cookies": [], "origins": []}')
+        seen = {}
+        with mock.patch.object(hc, "_run_playwright_capture", self.fake_capture(seen)):
+            code, out = run_cli("shots", self.run, "0", "--no-hold-check", "--no-server-wait",
+                                "--storage-state", state)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(seen.get("storageState"), os.path.abspath(state))
+
+    def test_without_the_flag_the_context_is_unchanged(self):
+        seen = {}
+        with mock.patch.object(hc, "_run_playwright_capture", self.fake_capture(seen)):
+            code, out = run_cli("shots", self.run, "0", "--no-hold-check", "--no-server-wait")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(seen.get("storageState"), "")
+
+    def test_a_missing_state_file_stops_before_capturing(self):
+        code, out, err = run_cli_both("shots", self.run, "0", "--no-server-wait",
+                                      "--storage-state", os.path.join(self.tmp, "nope.json"))
+        self.assertNotEqual(code, 0)
+        self.assertIn("storage-state file not found", err)
+
+    def test_plan_remembers_the_path(self):
+        state = self.write("state.json", "{}")
+        code, out = run_cli("plan", self.run, "--storage-state", state)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.load("config.json")["storage_state"], state)
+
+
+class NestedStates(Fixture):
+    def add(self, *extra):
+        return run_cli("state", self.run, "add", *extra)
+
+    def test_pre_taps_and_fills_are_stored_in_order(self):
+        code, out = self.add("nested", "--text", "Open filters", "--reset", "escape",
+                             "--pre-tap", "text=More options", "--pre-tap", "css=[data-testid=menu]",
+                             "--fill", "css=#search=hello world")
+        self.assertEqual(code, 0, out)
+        state = self.load("config.json")["states"][0]
+        self.assertEqual(state["pre_taps"], ["text=More options", "css=[data-testid=menu]"])
+        self.assertEqual(state["fills"], [{"target": "css=#search", "text": "hello world"}])
+        self.assertIn("pre_taps=2", out)
+        self.assertIn("fills=1", out)
+
+    def test_a_fill_without_text_is_refused(self):
+        code, out, err = run_cli_both("state", self.run, "add", "nested", "--text", "Open", "--fill", "nope")
+        self.assertNotEqual(code, 0)
+        self.assertIn("--fill needs TARGET=TEXT", err)
+        self.assertEqual(self.load("config.json").get("states") or [], [])
+
+    def test_a_state_without_prerequisites_is_unchanged(self):
+        code, out = self.add("plain", "--text", "Filters", "--reset", "escape")
+        self.assertEqual(code, 0, out)
+        state = self.load("config.json")["states"][0]
+        self.assertNotIn("pre_taps", state)
+        self.assertNotIn("fills", state)
+
+    def test_the_prerequisites_reach_the_capture_options(self):
+        self.add("nested", "--text", "Open filters", "--reset", "escape",
+                 "--pre-tap", "text=More", "--fill", "css=#q=hi")
+        seen = {}
+        with mock.patch.object(hc, "_run_playwright_capture",
+                               lambda options: (seen.update(options), {"captured": [], "probes": [], "errors": []})[1]):
+            run_cli("shots", self.run, "0", "--no-hold-check", "--no-server-wait")
+        state = (seen.get("states") or [{}])[0]
+        self.assertEqual(state.get("pre_taps"), ["text=More"])
+        self.assertEqual(state.get("fills"), [{"target": "css=#q", "text": "hi"}])
 
 
 class M8AndM9DiscoverStatesDelta(Fixture):

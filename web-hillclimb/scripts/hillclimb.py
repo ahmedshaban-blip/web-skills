@@ -327,7 +327,7 @@ def cmd_plan(args):
             cfg["wait_selector"] = args.wait_selector
         if getattr(args, "locale", None):
             cfg["locale"] = args.locale
-        for key in ("src", "settle_ms", "scroll"):
+        for key in ("src", "settle_ms", "scroll", "storage_state"):
             if getattr(args, key, None) not in (None, ""):
                 cfg[key] = getattr(args, key)
         dump(cfg_path, cfg)
@@ -359,6 +359,7 @@ def cmd_plan(args):
             "src": getattr(args, "src", None),
             "settle_ms": getattr(args, "settle_ms", None) or 900,
             "scroll": getattr(args, "scroll", None) or 0,
+            "storage_state": getattr(args, "storage_state", None) or "",
         }
         dump(cfg_path, cfg)
     os.makedirs(os.path.join(root, "shots"), exist_ok=True)
@@ -688,6 +689,19 @@ def cmd_state(args):
                 file=sys.stderr,
             )
 
+        pre_taps = [str(t).strip() for t in (getattr(args, "pre_tap", None) or []) if str(t).strip()]
+        fills = []
+        for raw in (getattr(args, "fill", None) or []):
+            spec = str(raw)
+            if "=" not in spec:
+                die("--fill needs TARGET=TEXT (e.g. --fill 'css=#search=hello'); got '" + spec + "'")
+            # Split on the LAST '=' so a prefixed target keeps its own '=' (css=#search=hello).
+            fill_target, fill_text = spec.rsplit("=", 1)
+            fill_target = fill_target.strip()
+            if not fill_target:
+                die("--fill needs TARGET=TEXT (e.g. --fill 'css=#search=hello'); got '" + spec + "'")
+            fills.append({"target": fill_target, "text": fill_text})
+
         entry = {
             "name": slug,
             "sel_type": sel_type,
@@ -700,6 +714,10 @@ def cmd_state(args):
             entry["rel"] = rel
         if st_vps:
             entry["viewports"] = st_vps
+        if pre_taps:
+            entry["pre_taps"] = pre_taps
+        if fills:
+            entry["fills"] = fills
 
         replaced = False
         for i, existing in enumerate(states):
@@ -714,7 +732,12 @@ def cmd_state(args):
         dump(cfg_path, cfg)
         verb = "updated" if replaced else "added"
         vp_note = f" viewports={','.join(st_vps)}" if st_vps else ""
-        print(f"{verb} state '{slug}': {sel_type}={target} reset={reset} wait={wait_ms}ms{vp_note}")
+        extra = ""
+        if pre_taps:
+            extra += f" pre_taps={len(pre_taps)}"
+        if fills:
+            extra += f" fills={len(fills)}"
+        print(f"{verb} state '{slug}': {sel_type}={target} reset={reset} wait={wait_ms}ms{vp_note}{extra}")
         return
 
     die(f"unknown state action '{action}'; use list, add, remove, or clear")
@@ -746,6 +769,28 @@ async function locateTrigger(page, st) {
     if (await byText.count()) return byText;
   }
   return null;
+}
+
+// A pre-tap or fill target: 'text=Foo', 'testid=foo', 'css=#id', or a bare CSS selector.
+async function locateSpec(page, spec) {
+  const raw = String(spec || '').trim();
+  if (!raw) return null;
+  if (raw.startsWith('text=')) {
+    const value = raw.slice(5).trim();
+    for (const role of ['button', 'menuitem', 'tab', 'link', 'option']) {
+      const byRole = page.getByRole(role, { name: value }).first();
+      if (await byRole.count()) return byRole;
+    }
+    const byText = page.getByText(value, { exact: false }).first();
+    return (await byText.count()) ? byText : null;
+  }
+  if (raw.startsWith('testid=')) {
+    const loc = page.getByTestId(raw.slice(7).trim()).first();
+    return (await loc.count()) ? loc : null;
+  }
+  const sel = raw.startsWith('css=') ? raw.slice(4).trim() : raw;
+  const loc = page.locator(sel).first();
+  return (await loc.count()) ? loc : null;
 }
 
 // What the page shows and how it is built, for the second-frame comparison. No model calls: DOM only.
@@ -826,13 +871,16 @@ const probes = [];
 try {
   for (const theme of cfg.themes) {
     for (const vp of cfg.viewports) {
-      const context = await browser.newContext({
+      const contextOptions = {
         viewport: { width: vp.width, height: vp.height },
         deviceScaleFactor: 1,
         colorScheme: theme,
         reducedMotion: 'reduce',
         locale: cfg.locale || undefined,
-      });
+      };
+      // An optional saved session (cookies + localStorage), so a page behind a login can be captured.
+      if (cfg.storageState) contextOptions.storageState = cfg.storageState;
+      const context = await browser.newContext(contextOptions);
       // The hold flag the generated guard reads. Set before any page script runs, so a splash cannot win.
       await context.addInitScript(() => { window.__hillclimbHold = true; });
       const page = await context.newPage();
@@ -889,6 +937,29 @@ try {
       }
       for (const st of (cfg.states || [])) {
         if (st.viewports && st.viewports.length && st.viewports.indexOf(vp.name) < 0) continue;
+        // Prerequisites: open the parent menu/section, and type whatever the state needs, before the trigger.
+        let prerequisitesOk = true;
+        for (const pre of (st.pre_taps || [])) {
+          const preEl = await locateSpec(page, pre);
+          if (!preEl) {
+            console.error('WARNING: ' + theme + '/' + vp.name + " state '" + st.name + "': pre-tap '" + pre + "' not found, skipping the state");
+            prerequisitesOk = false;
+            break;
+          }
+          await preEl.click({ timeout: 8000 });
+          await page.waitForTimeout(st.wait_ms || 500);
+        }
+        if (!prerequisitesOk) continue;
+        for (const entry of (st.fills || [])) {
+          const field = await locateSpec(page, entry.target);
+          if (!field) {
+            console.error('WARNING: ' + theme + '/' + vp.name + " state '" + st.name + "': fill target '" + entry.target + "' not found, skipping the state");
+            prerequisitesOk = false;
+            break;
+          }
+          await field.fill(String(entry.text == null ? '' : entry.text), { timeout: 8000 });
+        }
+        if (!prerequisitesOk) continue;
         const loc = await locateTrigger(page, st);
         if (loc) {
           await loc.scrollIntoViewIfNeeded().catch(() => {});
@@ -941,7 +1012,7 @@ def _default_src():
 
 
 def _capture_options(root, label, url, themes, viewports, states, wait_selector, full_page, locale,
-                     settle_ms=900, probe=False, pause=False, scroll_steps=0):
+                     settle_ms=900, probe=False, pause=False, scroll_steps=0, storage_state=None):
     """Everything the Playwright script needs, plus where the second frames go."""
     out_dir = os.path.abspath(os.path.join(root, "shots", label))
     os.makedirs(out_dir, exist_ok=True)
@@ -954,6 +1025,7 @@ def _capture_options(root, label, url, themes, viewports, states, wait_selector,
         "probeDir": os.path.abspath(os.path.join(root, ".transient_probe", label)),
         "pauseMode": bool(pause),
         "scrollSteps": int(scroll_steps or 0),
+        "storageState": os.path.abspath(storage_state) if storage_state else "",
     }
 
 
@@ -1022,6 +1094,20 @@ def cmd_shots(args):
     scroll_steps = getattr(args, "scroll", None)
     if scroll_steps is None:
         scroll_steps = cfg.get("scroll") or 0
+    storage_state = getattr(args, "storage_state", None) or cfg.get("storage_state") or ""
+    if storage_state:
+        if not os.path.isfile(storage_state):
+            die(f"storage-state file not found: {storage_state}")
+        storage_state = os.path.abspath(storage_state)
+    server_wait = not getattr(args, "no_server_wait", False)
+    if server_wait:
+        started = time.monotonic()
+        ready = _dev_server_ready(url, timeout=SERVER_READY_TIMEOUT_S)
+        waited = time.monotonic() - started
+        if ready:
+            print(f"dev server : answered in {waited:.1f}s ({url})")
+        else:
+            print(f"dev server : no answer after {waited:.1f}s ({url}) - capturing anyway", file=sys.stderr)
     allow_transient = bool(getattr(args, "allow_transient", False))
     auto_hold = not getattr(args, "no_auto_hold", False)
     confirm = not getattr(args, "no_hold_check", False)
@@ -1033,7 +1119,7 @@ def cmd_shots(args):
     def options_for(pause=False, probe=False):
         return _capture_options(root, label, url, themes, viewports, states, wait_selector, full_page,
                                 locale, settle_ms=settle_ms, probe=probe, pause=pause,
-                                scroll_steps=int(scroll_steps or 0))
+                                scroll_steps=int(scroll_steps or 0), storage_state=storage_state)
 
     def recapture():
         """Reload the page and confirm the baseline again: (ok, (verdict, info)) or (False, why)."""
@@ -1361,7 +1447,7 @@ API_PROVIDER_ENV = (
 
 def _detect_api_providers():
     """(provider, env var) for every vision key that is set, in the order the skill prefers them."""
-    return [(provider, var) for provider, var in API_PROVIDER_ENV if os.environ.get(var)]
+    return [(provider, var) for provider, var in API_PROVIDER_ENV if (os.environ.get(var) or "").strip()]
 
 
 def _resolve_api_provider(explicit):
@@ -1783,6 +1869,7 @@ def cmd_start(args):
             full_page=args.full_page, locale=getattr(args, "locale", None),
             src=getattr(args, "src", None), settle_ms=getattr(args, "settle_ms", None),
             scroll=getattr(args, "scroll", None),
+            storage_state=getattr(args, "storage_state", None),
             reviewer_mode=getattr(args, "reviewer_mode", None),
             subagent_model=getattr(args, "subagent_model", None),
         ))
@@ -1791,7 +1878,8 @@ def cmd_start(args):
         cfg = load(cfg_path)
         changed = False
         for key, value in (("url", args.url), ("wait_selector", args.wait_selector),
-                           ("locale", getattr(args, "locale", None))):
+                           ("locale", getattr(args, "locale", None)),
+                           ("storage_state", getattr(args, "storage_state", None))):
             if value is not None and cfg.get(key) != value:
                 cfg[key] = value
                 changed = True
@@ -1840,6 +1928,8 @@ def cmd_start(args):
             full_page=args.full_page, locale=getattr(args, "locale", None),
             src=getattr(args, "src", None), settle_ms=getattr(args, "settle_ms", None),
             scroll=getattr(args, "scroll", None),
+            storage_state=getattr(args, "storage_state", None),
+            no_server_wait=bool(getattr(args, "no_server_wait", False)),
             allow_transient=bool(getattr(args, "allow_transient", False)),
             no_auto_hold=bool(getattr(args, "no_auto_hold", False)),
             no_hold_check=bool(getattr(args, "no_hold_check", False)),
@@ -2478,6 +2568,9 @@ AUTO_HOLD_MAX_CANDIDATES = 3
 AUTO_HOLD_PAUSE_TIMEOUT = 2.0
 AUTO_HOLD_SHORT_TIMER_S = 2.0
 AUTO_HOLD_SERVER_WAIT_S = 2.5
+# A dev server compiles a route on first request (Next.js especially), so the capture asks for the page
+# once and waits for an answer before Playwright opens it: the frame then shows the build the edit made.
+SERVER_READY_TIMEOUT_S = 20
 
 HOLD_FLAG = "window.__hillclimbHold"
 HOLD_ENV = "HILLCLIMB_HOLD"
@@ -3448,6 +3541,7 @@ def main():
     s.add_argument("--reviewer-mode", choices=["manual", "api", "subagent"],
                    help="who judges the images: manual paste, an automated vision API call, or an isolated subagent")
     s.add_argument("--subagent-model", help="model for the isolated subagent reviewer (e.g. pro, flash, inherit)")
+    s.add_argument("--storage-state", help="Playwright storageState JSON (cookies + localStorage) for a page behind a login")
     s.add_argument("--src", help="source folder the timed-navigation detection indexes (default: src, app, pages)")
     s.add_argument("--settle-ms", type=int, help="milliseconds to wait for the page to settle before a shot (default: 900)")
     s.add_argument("--scroll", type=int, help="extra viewport slices to capture down the page (0 = top viewport only)")
@@ -3469,6 +3563,12 @@ def main():
     s.add_argument("--text", help="accessible name / aria-label / visible text")
     s.add_argument("--viewports", help="optional comma-separated viewports where this state applies (e.g. mobile)")
     s.add_argument("--reset", default="escape", help="how to close state: escape | click_again | click:<css> | reload | none")
+    s.add_argument("--pre-tap", action="append", metavar="TARGET",
+                   help="click a prerequisite control before the trigger (repeatable; for nested menus/dialogs); "
+                        "TARGET is text=Label, testid=id, css=<selector>, or a bare CSS selector")
+    s.add_argument("--fill", action="append", metavar="TARGET=TEXT",
+                   help="type into a field before the trigger (repeatable); TARGET=TEXT, split on the last '=' "
+                        "(e.g. --fill \"css=#search=hello\")")
     s.add_argument("--wait-ms", type=int, default=500, help="animation settle delay in ms (default: 500)")
     s.set_defaults(fn=cmd_state)
 
@@ -3485,6 +3585,8 @@ def main():
     s.add_argument("--no-auto-hold", action="store_true",
                    help="stop at the first self-navigation and print the steps instead of holding it")
     s.add_argument("--no-hold-check", action="store_true", help="skip the second-frame confirmation")
+    s.add_argument("--storage-state", help="Playwright storageState JSON (cookies + localStorage) for a page behind a login")
+    s.add_argument("--no-server-wait", action="store_true", help="do not wait for the dev server to answer before capturing")
     s.set_defaults(fn=cmd_shots)
 
     s = sub.add_parser("size"); s.add_argument("image"); s.add_argument("max_side", nargs="?", type=int, default=1100)
@@ -3518,6 +3620,8 @@ def main():
     s.add_argument("--reviewer-mode", choices=["manual", "api", "subagent"],
                    help="who judges the images: manual paste, an automated vision API call, or an isolated subagent")
     s.add_argument("--subagent-model", help="override the isolated subagent reviewer model (e.g. pro, flash)")
+    s.add_argument("--storage-state", help="Playwright storageState JSON (cookies + localStorage) for a page behind a login")
+    s.add_argument("--no-server-wait", action="store_true", help="do not wait for the dev server to answer before capturing")
     s.add_argument("--lint-path", help="path the free web design lint scans (default: src)")
     s.add_argument("--strict", action="store_true", help="abort before capture while lint finds a suspect")
     s.add_argument("--api", choices=["gemini", "openai", "openrouter"], help="optional automated vision API call")
