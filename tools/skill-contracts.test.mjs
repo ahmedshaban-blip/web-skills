@@ -99,3 +99,29 @@ test('react-seo-enhancer: a client-only SPA is called out before metadata', () =
   assert.match(text, /a client-only SPA that serves an empty root is not indexable/);
   assert.match(text, /outranks every metadata detail below/);
 });
+
+test('react-performance-testing: a run without a browser measures the build and labels every number', () => {
+  const text = read('react-performance-testing');
+  assert.match(text, /When there is no browser, say so in one line/);
+  assert.match(text, /Never present an estimate as a measurement/);
+  assert.match(text, /estimated from the bundle/);
+});
+
+test('react-performance-testing: lessons and the project rules are steps', () => {
+  const text = read('react-performance-testing');
+  assert.match(text, /\*\*0\. Lessons first\.\*\*/);
+  assert.match(text, /\*\*1\. Rules first\.\*\*/);
+  assert.match(text, /a requirement to check and cite, not background/);
+});
+
+test('react-performance-testing: the impact scale is defined', () => {
+  const text = read('react-performance-testing');
+  assert.match(text, /## Impact scale, so two runs rank the same way/);
+  assert.match(text, /\*\*High\*\*: measurable work repeated on a hot path/);
+});
+
+test('react-performance-testing: the CI budget names a command and a ceiling', () => {
+  const text = read('react-performance-testing');
+  assert.match(text, /the gzip ceiling in kB, and the command that fails the build over it/);
+  assert.match(text, /the delta stated plainly/);
+});
