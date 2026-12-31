@@ -93,7 +93,3 @@ Two conditions, and the wait ends as soon as both hold:
 2. The page itself is quiet: Playwright `networkidle`, then no DOM mutation for `--dom-quiet-ms` (default 500), reported as `page ready : … network idle + DOM stable in …`.
 
 `--load-timeout` (default 20000) is the ceiling for step 2, not a sleep. `--wait-selector` runs before both and stays an extra condition; `--settle-ms` is an optional extra pause and defaults to 0.
-
-## The DOM fingerprint
-
-Every base capture hashes its visible structure and labels into `rounds/<label>/dom.json` and compares with the nearest earlier numeric round. Identical fingerprints print `DOM UNCHANGED: …` — the page the reviewer is about to see may not contain the edit. A CSS-only change produces the same warning, so it is a warning and never a block; if you changed markup and see it, fix the build and capture again rather than judging the images.
