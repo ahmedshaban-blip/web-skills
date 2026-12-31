@@ -61,6 +61,13 @@ Setup — answer these together, and nothing is captured or edited until they ar
 9. **Criteria**: propose 3–5 for this page, each with a one-line meaning of success. Get agreement. Frozen for the whole climb.
    Need from you: agreement on the criteria.
 10. **Budget**: 4 rounds by default.
+11. Motion recording (optional, off by default) — choose one:
+   11.1 `off` (default) — still screenshots only.
+   11.2 `video` — Playwright records the page as a webm beside the stills.
+   11.3 `filmstrip` — 8 successive screenshots side by side in one image.
+   11.4 `gif` — 8 successive screenshots as an animated GIF.
+   11.5 `apng` — 8 successive screenshots as an animated PNG.
+   Need from you: which motion record you want, or confirmation of `off`.
 ```
 
 ### Rules for the gate
@@ -68,7 +75,7 @@ Setup — answer these together, and nothing is captured or edited until they ar
 - Never merge two options into one line, never reword an option, never change the order,
   never drop the numbering, and never add an option that is not in the template.
 - Keep the option names exactly as written: `desktop`, `mobile`, `tablet`, `light`, `dark`,
-  `en-US`, `ar-EG`, `manual`, `api`, `subagent`.
+  `en-US`, `ar-EG`, `manual`, `api`, `subagent`, `off`, `video`, `filmstrip`, `gif`, `apng`.
 - A `Need from you:` line appears only where the answer is the user's. Anything the agent
   does itself (starting the dev server, installing Playwright, capturing, linting, running
   `hc`, writing the run directory) is never put on the user.
@@ -179,6 +186,7 @@ hc start --no-hold-check                           # skip the second-frame confi
 hc start --scroll N                                # capture N extra viewport slices down the page
 hc start --settle-ms 1200                          # wait longer for the page to settle before each shot
 hc start --storage-state .auth/state.json          # saved cookies + localStorage, for a page behind a login
+hc start --motion gif                              # also record motion: off | video | filmstrip | gif | apng (8 frames, Pillow only)
 hc start --no-server-wait                          # skip the dev-server probe before capturing
 hc start --load-timeout 8000 --dom-quiet-ms 300    # ceiling for network idle + DOM stability, and the quiet window
 hc start --label final                             # optional final score reusing last kept captures

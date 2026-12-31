@@ -1047,3 +1047,85 @@ class TimerDurations(unittest.TestCase):
                     depth = max(0, depth - 1)
                 elif char == "\\" and depth:
                     self.fail(f"line {number}: backslash inside an f-string expression: {line.strip()}")
+
+
+class MotionRecording(Fixture):
+    """--motion records beside the stills: Pillow composes the frames, ffmpeg is never involved."""
+
+    def frames(self, count=8, w=16, h=24):
+        out = []
+        for index in range(count):
+            path = os.path.join(self.tmp, f"frame-{index + 1:02d}.png")
+            write_png(path, rgb=(index * 20, 40, 200 - index * 20), w=w, h=h)
+            out.append(path)
+        return out
+
+    def test_off_writes_nothing(self):
+        payload = {"motion": {"mode": "off", "frames": [], "video": ""}}
+        self.assertEqual(hc._compose_motion(self.run, "0", payload, "off"), "")
+        self.assertFalse(os.path.exists(hc._motion_dir(self.run, "0")))
+
+    def test_filmstrip_composes_eight_frames(self):
+        if not hc._has_pillow():
+            self.skipTest("Pillow not installed")
+        payload = {"motion": {"mode": "filmstrip", "frames": self.frames()}}
+        path = hc._compose_motion(self.run, "0", payload, "filmstrip")
+        self.assertTrue(path.endswith("filmstrip.png"))
+        from PIL import Image
+        strip = Image.open(path)
+        self.assertEqual(strip.height, 24)
+        self.assertGreater(strip.width, 16 * 8)
+
+    def test_gif_and_apng_keep_all_eight_frames(self):
+        if not hc._has_pillow():
+            self.skipTest("Pillow not installed")
+        from PIL import Image
+        for mode, name, fmt in (("gif", "motion.gif", "GIF"), ("apng", "motion.png", "PNG")):
+            payload = {"motion": {"mode": mode, "frames": self.frames()}}
+            path = hc._compose_motion(self.run, mode, payload, mode)
+            self.assertTrue(path.endswith(name))
+            image = Image.open(path)
+            self.assertEqual(image.format, fmt)
+            self.assertEqual(getattr(image, "n_frames", 1), 8)
+
+    def test_video_is_reported_when_playwright_wrote_one(self):
+        video = os.path.join(self.tmp, "screen.webm")
+        with open(video, "wb") as fh:
+            fh.write(b"\x1a\x45\xdf\xa3")
+        payload = {"motion": {"mode": "video", "video": video}}
+        self.assertEqual(hc._compose_motion(self.run, "0", payload, "video"), video)
+
+    def test_a_missing_video_says_so_without_failing_the_run(self):
+        buf = io.StringIO()
+        with redirect_stderr(buf):
+            path = hc._compose_motion(self.run, "0", {"motion": {"mode": "video", "video": ""}}, "video")
+        self.assertEqual(path, "")
+        self.assertIn("video was not recorded", buf.getvalue())
+        self.assertIn("still captures are unaffected", buf.getvalue())
+
+    def test_no_frames_says_so(self):
+        buf = io.StringIO()
+        with redirect_stderr(buf):
+            path = hc._compose_motion(self.run, "0", {"motion": {"mode": "gif", "frames": []}}, "gif")
+        self.assertEqual(path, "")
+        self.assertIn("no frames", buf.getvalue())
+
+    def test_the_options_carry_the_mode_and_the_folder(self):
+        options = hc._capture_options(self.run, "0", "http://localhost:3000", ["light"], [{"name": "desktop", "width": 1440, "height": 900}],
+                                      [], None, False, None, motion="apng")
+        self.assertEqual(options["motionMode"], "apng")
+        self.assertTrue(options["motionDir"].endswith(os.path.join("rounds", "0", "motion")))
+        self.assertEqual(options["motionFrames"], hc.MOTION_FRAMES)
+        self.assertEqual(options["motionIntervalMs"], hc.MOTION_INTERVAL_MS)
+
+    def test_plan_stores_and_prints_the_mode(self):
+        code, out = run_cli("plan", self.run, "--screen", "Home", "--criteria", "a,b", "--motion", "gif")
+        self.assertEqual(code, 0, out)
+        self.assertIn("motion   : gif", out)
+        self.assertEqual(self.load("config.json")["motion"], "gif")
+
+    def test_plan_defaults_to_off(self):
+        code, out = run_cli("plan", self.run, "--screen", "Home", "--criteria", "a,b")
+        self.assertEqual(code, 0, out)
+        self.assertIn("motion   : off", out)
+        self.assertEqual(self.load("config.json")["motion"], "off")

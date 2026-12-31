@@ -316,10 +316,15 @@ def cmd_plan(args):
     viewports = parse_viewports(getattr(args, "viewports", None))
     reviewer_mode = getattr(args, "reviewer_mode", None)
     subagent_model = getattr(args, "subagent_model", None)
+    motion = getattr(args, "motion", None)
     if os.path.exists(cfg_path):
         cfg = load(cfg_path)
         if reviewer_mode:
             cfg["reviewer_mode"] = reviewer_mode
+        if motion:
+            cfg["motion"] = motion
+        if "motion" not in cfg:
+            cfg["motion"] = "off"
         if subagent_model is not None:
             cfg["subagent_model"] = subagent_model
         if "reviewer_mode" not in cfg:
@@ -367,6 +372,7 @@ def cmd_plan(args):
             "settle_ms": getattr(args, "settle_ms", None) or 900,
             "scroll": getattr(args, "scroll", None) or 0,
             "storage_state": getattr(args, "storage_state", None) or "",
+            "motion": motion or "off",
         }
         dump(cfg_path, cfg)
     os.makedirs(os.path.join(root, "shots"), exist_ok=True)
@@ -387,6 +393,7 @@ def cmd_plan(args):
         ))
     else:
         print(f"reviewer : {rm}")
+    print(f"motion   : {cfg.get('motion') or 'off'}")
     print(f"states   : {len(cfg.get('states') or [])} interactive state(s)")
     print(f"budget   : {cfg['rounds']} rounds")
     print(f"shots go : {os.path.join(root, 'shots')}/<label>/<theme>/<viewport>.png")
@@ -922,6 +929,8 @@ async function guardedShot(page, cdp, opts, label) {
 const browser = await chromium.launch({ headless: true });
 const captured = [];
 const probes = [];
+const motion = { mode: cfg.motionMode || 'off', frames: [], video: '' };
+let motionTaken = false;
 try {
   for (const theme of cfg.themes) {
     for (const vp of cfg.viewports) {
@@ -934,6 +943,11 @@ try {
       };
       // An optional saved session (cookies + localStorage), so a page behind a login can be captured.
       if (cfg.storageState) contextOptions.storageState = cfg.storageState;
+      // Motion records the first base capture only: one video, or one set of frames.
+      const motionHere = motion.mode !== 'off' && !motionTaken;
+      if (motionHere && motion.mode === 'video') {
+        contextOptions.recordVideo = { dir: cfg.motionDir, size: { width: vp.width, height: vp.height } };
+      }
       const context = await browser.newContext(contextOptions);
       // The hold flag the generated guard reads. Set before any page script runs, so a splash cannot win.
       await context.addInitScript(() => { window.__hillclimbHold = true; });
@@ -957,6 +971,18 @@ try {
       await shot(page, cdp, { path: basePath, fullPage: fullPage, animations: 'disabled' });
       captured.push({ file: theme + '/' + vp.name + '.png', theme: theme, viewport: vp.name, state: 'default', width: vp.width, height: vp.height, paused: Boolean(cdp) });
       console.log('captured ' + basePath + ' (' + vp.width + 'x' + vp.height + ', ' + theme + ')');
+
+      if (motionHere && motion.mode !== 'video') {
+        await fs.mkdir(cfg.motionDir, { recursive: true });
+        for (let f = 1; f <= cfg.motionFrames; f += 1) {
+          if (f > 1) await page.waitForTimeout(cfg.motionIntervalMs);
+          const framePath = cfg.motionDir + '/frame-' + String(f).padStart(2, '0') + '.png';
+          await shot(page, cdp, { path: framePath, fullPage: false, animations: 'disabled' });
+          motion.frames.push(framePath);
+        }
+        console.log('motion ' + motion.frames.length + ' frame(s) -> ' + cfg.motionDir);
+      }
+      if (motionHere) motionTaken = true;
 
       const baseDom = await domState(page);
       if (cfg.probeMs) {
@@ -1051,10 +1077,18 @@ try {
           await waitForReady(page, cfg, theme + '/' + vp.name + ' (reset reload)');
         }
       }
+      const video = motionHere && motion.mode === 'video' ? page.video() : null;
       await context.close();
+      if (video) {
+        const videoPath = cfg.motionDir + '/screen.webm';
+        await fs.mkdir(cfg.motionDir, { recursive: true });
+        await video.saveAs(videoPath);
+        motion.video = videoPath;
+        console.log('motion video -> ' + videoPath);
+      }
     }
   }
-  console.log('__MANIFEST__' + JSON.stringify({ captured: captured, probes: probes, errors: errors, paused: cfg.pauseMode ? true : false, full_page: Boolean(cfg.fullPage) && !cfg.pauseMode }));
+  console.log('__MANIFEST__' + JSON.stringify({ captured: captured, probes: probes, errors: errors, paused: cfg.pauseMode ? true : false, full_page: Boolean(cfg.fullPage) && !cfg.pauseMode, motion: motion }));
 } finally { await browser.close(); }
 """
 
@@ -1067,9 +1101,89 @@ def _default_src():
     return "."
 
 
+# ---------- optional motion recording (off / video / filmstrip / gif / apng) ----------
+
+MOTION_MODES = ("off", "video", "filmstrip", "gif", "apng")
+MOTION_FRAMES = 8
+MOTION_INTERVAL_MS = 250
+MOTION_GIF_MS = 120
+
+
+def _motion_dir(root, label):
+    return os.path.join(rd(root, label), "motion")
+
+
+def _compose_filmstrip(paths, out_path, gap=2, background=(16, 17, 21)):
+    """One image: the frames side by side, each scaled to the same height."""
+    from PIL import Image
+    images = [Image.open(path).convert("RGB") for path in paths]
+    height = min(image.height for image in images)
+    scaled = [image.resize((max(1, round(image.width * height / image.height)), height), Image.LANCZOS)
+              for image in images]
+    width = sum(image.width for image in scaled) + gap * (len(scaled) - 1)
+    strip = Image.new("RGB", (width, height), background)
+    x = 0
+    for image in scaled:
+        strip.paste(image, (x, 0))
+        x += image.width + gap
+    strip.save(out_path, optimize=True)
+    return out_path
+
+
+def _compose_animation(paths, out_path, duration_ms=MOTION_GIF_MS, animated_png=False):
+    """An animated GIF or APNG from the frames, both through Pillow."""
+    from PIL import Image
+    images = [Image.open(path).convert("RGB") for path in paths]
+    if animated_png:
+        images[0].save(out_path, format="PNG", save_all=True, append_images=images[1:],
+                       duration=duration_ms, loop=0)
+    else:
+        images[0].save(out_path, format="GIF", save_all=True, append_images=images[1:],
+                       duration=duration_ms, loop=0)
+    return out_path
+
+
+def _compose_motion(root, label, payload, mode):
+    """Turn what the browser recorded into one file in rounds/<label>/motion/, or say why it could not."""
+    mode = (mode or "off").strip().lower()
+    if mode == "off":
+        return ""
+    motion = payload.get("motion") or {}
+    if mode == "video":
+        path = motion.get("video") or ""
+        if not path or not os.path.exists(path):
+            print("motion : video was not recorded (Playwright wrote no file); the still captures are unaffected",
+                  file=sys.stderr)
+            return ""
+        print(f"motion : {os.path.relpath(path, root)} (Playwright recordVideo)")
+        return path
+    frames = [path for path in (motion.get("frames") or []) if os.path.exists(path)]
+    if not frames:
+        print("motion : no frames were captured; the still captures are unaffected", file=sys.stderr)
+        return ""
+    if not _has_pillow():
+        print("motion : Pillow is required for filmstrip/gif/apng; install it with `pip install pillow`. "
+              "The still captures are unaffected.", file=sys.stderr)
+        return ""
+    out_dir = _motion_dir(root, label)
+    os.makedirs(out_dir, exist_ok=True)
+    if mode == "filmstrip":
+        path = _compose_filmstrip(frames, os.path.join(out_dir, "filmstrip.png"))
+    elif mode == "gif":
+        path = _compose_animation(frames, os.path.join(out_dir, "motion.gif"))
+    elif mode == "apng":
+        path = _compose_animation(frames, os.path.join(out_dir, "motion.png"), animated_png=True)
+    else:
+        print(f"motion : unknown mode '{mode}'; use {', '.join(MOTION_MODES)}", file=sys.stderr)
+        return ""
+    print(f"motion : {os.path.relpath(path, root)} ({len(frames)} frames, {MOTION_INTERVAL_MS}ms apart)")
+    return path
+
+
 def _capture_options(root, label, url, themes, viewports, states, wait_selector, full_page, locale,
                      settle_ms=0, probe=False, pause=False, scroll_steps=0, storage_state=None,
-                     load_timeout_ms=DEFAULT_LOAD_TIMEOUT_MS, dom_quiet_ms=DEFAULT_DOM_QUIET_MS):
+                     load_timeout_ms=DEFAULT_LOAD_TIMEOUT_MS, dom_quiet_ms=DEFAULT_DOM_QUIET_MS,
+                     motion="off"):
     """Everything the Playwright script needs, plus where the second frames go."""
     out_dir = os.path.abspath(os.path.join(root, "shots", label))
     os.makedirs(out_dir, exist_ok=True)
@@ -1085,6 +1199,10 @@ def _capture_options(root, label, url, themes, viewports, states, wait_selector,
         "storageState": os.path.abspath(storage_state) if storage_state else "",
         "loadTimeoutMs": int(load_timeout_ms),
         "domQuietMs": int(dom_quiet_ms),
+        "motionMode": (motion or "off").strip().lower(),
+        "motionDir": os.path.abspath(_motion_dir(root, label)),
+        "motionFrames": MOTION_FRAMES,
+        "motionIntervalMs": MOTION_INTERVAL_MS,
     }
 
 
@@ -1172,6 +1290,7 @@ def cmd_shots(args):
     allow_transient = bool(getattr(args, "allow_transient", False))
     auto_hold = not getattr(args, "no_auto_hold", False)
     confirm = not getattr(args, "no_hold_check", False)
+    motion_mode = (getattr(args, "motion", None) or (config_for(root) if os.path.exists(os.path.join(root, "config.json")) else {}).get("motion") or "off")
     out_dir = os.path.abspath(os.path.join(root, "shots", label))
     session = _AutoHoldSession(root)
     pause_mode = False
@@ -1181,7 +1300,8 @@ def cmd_shots(args):
         return _capture_options(root, label, url, themes, viewports, states, wait_selector, full_page,
                                 locale, settle_ms=settle_ms, probe=probe, pause=pause,
                                 scroll_steps=int(scroll_steps or 0), storage_state=storage_state,
-                                load_timeout_ms=int(load_timeout_ms), dom_quiet_ms=int(dom_quiet_ms))
+                                load_timeout_ms=int(load_timeout_ms), dom_quiet_ms=int(dom_quiet_ms),
+                                motion="off" if probe else motion_mode)
 
     def recapture():
         """Reload the page and confirm the baseline again: (ok, (verdict, info)) or (False, why)."""
@@ -1241,6 +1361,8 @@ def cmd_shots(args):
         transient.append({"image": entry.get("file"), "verdict": verdict, "reason": info.get("reason"),
                           "delay_s": info.get("delay_s")})
 
+    motion_file = _compose_motion(root, label, payload, motion_mode)
+
     manifest = {
         "label": label, "when": now(), "url": url, "themes": themes,
         "viewports": viewports, "states": [s.get("name") for s in states],
@@ -1250,6 +1372,7 @@ def cmd_shots(args):
         "settle_ms": int(settle_ms),
         "images": captured_images,
         "transient": transient,
+        "motion": os.path.relpath(motion_file, root) if motion_file else "",
     }
     dump(os.path.join(out_dir, "manifest.json"), manifest)
 
@@ -3601,6 +3724,8 @@ def main():
     s.add_argument("--url"); s.add_argument("--wait-selector"); s.add_argument("--viewports")
     s.add_argument("--rounds", type=int, default=4); s.add_argument("--themes"); s.add_argument("--full-page", action="store_true")
     s.add_argument("--locale", help="browser locale, e.g. en-US or ar-EG; recorded in manifest.json")
+    s.add_argument("--motion", choices=list(MOTION_MODES),
+                   help="also record motion next to the stills: off (default), video, filmstrip, gif, apng")
     s.add_argument("--reviewer-mode", choices=["manual", "api", "subagent"],
                    help="who judges the images: manual paste, an automated vision API call, or an isolated subagent")
     s.add_argument("--subagent-model", help="model for the isolated subagent reviewer (e.g. pro, flash, inherit)")
@@ -3684,6 +3809,8 @@ def main():
     s.add_argument("--strict-delta", action="store_true", help="upload changed captures only without base viewport context")
     s.add_argument("--all-states", action="store_true", help="upload all captures even if unchanged")
     s.add_argument("--no-clip", action="store_true", help="do not copy prompt to clipboard")
+    s.add_argument("--motion", choices=list(MOTION_MODES),
+                   help="also record motion next to the stills: off (default), video, filmstrip, gif, apng")
     s.add_argument("--reviewer-mode", choices=["manual", "api", "subagent"],
                    help="who judges the images: manual paste, an automated vision API call, or an isolated subagent")
     s.add_argument("--subagent-model", help="override the isolated subagent reviewer model (e.g. pro, flash)")
