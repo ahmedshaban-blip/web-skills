@@ -16,6 +16,8 @@ HERE = Path(__file__).resolve().parent
 RULES = json.loads((HERE / "preflight_rules.json").read_text(encoding="utf-8"))
 SKIP = re.compile(r"(^|/)(node_modules|\.git|\.next|dist|build|out|coverage|\.ads|vendor)/")
 DEFAULT_PATH = r"\.(js|jsx|ts|tsx|mjs|cjs|html|vue|svelte|astro)$"
+AD_CODE = re.compile(r"adsbygoogle|googletag|securepubads|gpt\.js|ezstandalone|_aps\b|adsCore|"
+                     r"ads_core|ads-core|<amp-ad|doubleclick", re.I)
 
 
 def read(path):
@@ -117,6 +119,19 @@ def main(argv=None):
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()
     only = {part.strip() for part in args.only.split(",") if part.strip()}
+    ad_files = [(path, rel) for path, rel in collect(root, DEFAULT_PATH)
+                if AD_CODE.search(read(path))]
+    if not ad_files:
+        message = ("no ad integration in this project: nothing to pre-flight. "
+                   "No AdSense, Ad Manager, Ezoic, APS or adsCore code was found, so every "
+                   "case below would describe code that does not exist.")
+        if args.json:
+            print(json.dumps({"root": str(root), "failed": 0, "status": "no-integration",
+                              "message": message, "rows": [], "diff_guard": []}, indent=2))
+        else:
+            print("NOT RUN | " + message)
+        return 0
+
     rows, failed = [], 0
     for rule in RULES["rules"]:
         if only and rule["id"] not in only:
