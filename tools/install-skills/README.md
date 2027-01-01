@@ -99,6 +99,12 @@ copy is replaced (its `lessons.local.md` is kept) and a link that already
 points at the source is left as it is. `--copy` does not have to be repeated:
 `--update` reads what is on disk instead of asking.
 
+Two things it does not do, so nobody expects them. It never deletes: a skill
+removed from the repository stays installed until its folder is deleted by
+hand. And the `lessons.md` that ships inside a skill folder is the repository's
+file, replaced on every update of a copy; `lessons.local.md` is the one that is
+kept.
+
 ## Symlinks on Windows
 
 Directory links on Windows are created as junctions, which need no
