@@ -17,7 +17,10 @@ node tools/install-skills/install-skills.mjs ahmedshaban-blip/web-skills --all -
 
 1. Resolves the repository: a local path if you give one, otherwise a shallow
    clone in the cache (`~/.cache/install-skills/<owner>__<repo>`, or
-   `%LOCALAPPDATA%` on Windows). `--list` stops after listing the skills.
+   `%LOCALAPPDATA%` on Windows). A cache that is already there is fetched and
+   reset to the remote head first, so a skill added to the repository after the
+   first install is seen on the next run. `--list` stops after listing the
+   skills.
 2. Detects the agents on this machine: each agent's config directory or its
    binary on `PATH`. An agent that is not installed is still printed, as
    "not installed", so nothing is hidden.
@@ -70,6 +73,7 @@ there and not at the agent's path, the output says so.
 | `--agents a,b` | install for these agent ids, no prompt |
 | `--all` | install for every agent that is installed |
 | `--copy` | copy instead of linking |
+| `--update` | refresh the skills that are already installed: a copy is replaced in place and keeps its `lessons.local.md`, a link that aims somewhere else is repointed, and a skill that is missing is installed |
 | `--yes` | do not ask about the mode; take the flags as given |
 | `--force` | install for an agent that is not installed on this machine |
 | `-h`, `--help` | print the flags, the agent ids and an example per mode, then exit 0 |
@@ -86,6 +90,15 @@ to: the run stops with the agent id and the path it would have used, and
 `--force` is the only way past it. A skills folder in a home that no agent
 reads is a folder nobody reads.
 
+## Updating an install
+
+Run the same command with `--update`. The cached clone is refreshed from the
+repository first, so skills added since the last install are installed, and
+skills that are already there are refreshed in the shape they have on disk: a
+copy is replaced (its `lessons.local.md` is kept) and a link that already
+points at the source is left as it is. `--copy` does not have to be repeated:
+`--update` reads what is on disk instead of asking.
+
 ## Symlinks on Windows
 
 Directory links on Windows are created as junctions, which need no
@@ -99,5 +112,6 @@ node --test tools/install-skills/test/*.test.mjs
 ```
 
 The tests cover detection against a fake home directory, selection parsing,
-link versus copy, the verify step failing on a wrong path, and repository
-resolution.
+link versus copy, the verify step failing on a wrong path, repository
+resolution, the cached clone being refreshed on every run, and `--update`
+refreshing a copy without `--copy` being repeated.

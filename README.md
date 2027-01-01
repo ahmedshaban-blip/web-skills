@@ -32,7 +32,9 @@ It reads the public repository, finds the folders holding a `SKILL.md`, installs
 npx github:ahmedshaban-blip/web-skills
 ```
 
-With no argument it installs the repository it came from, and says which one before it starts. The first run downloads the repository into npm's cache, a few seconds on a cold cache and an empty home directory; after that the cache answers. No clone of your own. To install a different repository with the same tool, name it: `npx github:ahmedshaban-blip/web-skills other-owner/other-repo`.
+With no argument it installs the repository it came from, and says which one before it starts. The first run downloads the repository into a cache of its own, a few seconds on a cold cache and an empty home directory; later runs refresh that cache from GitHub first, so a skill added to the repository since your last run is installed on the next one. No clone of your own. To install a different repository with the same tool, name it: `npx github:ahmedshaban-blip/web-skills other-owner/other-repo`.
+
+To update an install later, run the same command with `--update`: it refreshes the cache, installs skills that are new, and refreshes the ones already there while keeping their `lessons.local.md`.
 
 **3. Our installer, from a checkout.** Every flag, from a copy you already have:
 

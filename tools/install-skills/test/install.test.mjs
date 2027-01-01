@@ -101,3 +101,30 @@ test('an update on a link is a no-op, because the link already sees the source',
   assert.equal(result.installed, false);
   assert.equal(fs.lstatSync(target).isSymbolicLink(), true);
 });
+
+test('--update refreshes an existing copy without --copy being repeated', () => {
+  const src = source();
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'is-updnocopy-')), 'skills', 'deploy');
+  installSkill({ sourceDir: src, targetPath: target, mode: 'copy' });
+  fs.writeFileSync(path.join(target, 'lessons.local.md'), '# mine\n');
+  fs.writeFileSync(path.join(src, 'SKILL.md'), '---\nname: deploy\n---\n\nDo the newer thing.\n');
+
+  const result = installSkill({ sourceDir: src, targetPath: target, mode: 'link', update: true });
+  assert.equal(result.updated, true);
+  assert.equal(result.preserved, true);
+  assert.equal(fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8').includes('Do the newer thing'), true);
+  assert.equal(fs.readFileSync(path.join(target, 'lessons.local.md'), 'utf8'), '# mine\n');
+});
+
+test('--update repoints a link that aims at an older copy of the source', () => {
+  const src = source();
+  const oldSrc = source();
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'is-relink-')), 'skills', 'deploy');
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.symlinkSync(oldSrc, target, 'dir');
+
+  const result = installSkill({ sourceDir: src, targetPath: target, mode: 'link', update: true });
+  assert.equal(result.relinked, true);
+  assert.equal(fs.realpathSync(target), fs.realpathSync(src));
+  assert.equal(verifySkill(target).ok, true);
+});

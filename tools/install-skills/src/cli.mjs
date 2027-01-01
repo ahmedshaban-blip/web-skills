@@ -99,7 +99,8 @@ export async function main(argv, { home = os.homedir(), ask = null, packageFile 
   const repo = resolveRepo(options.target);
   const skills = listSkills(repo.root);
   if (!skills.length) throw new Error(`no skills found in ${repo.root}`);
-  console.log(`repository: ${repo.source}${repo.cloned ? ' (cloned)' : ''}`);
+  console.log(`repository: ${repo.source}${repo.cloned ? ' (cloned)' : repo.refreshed ? ' (refreshed)' : ''}`);
+  if (repo.warning) console.log(`warning: ${repo.warning}`);
   console.log(`skills: ${skills.map((s) => s.name).join(', ')}`);
   if (options.list) return 0;
 
@@ -139,15 +140,22 @@ export async function main(argv, { home = os.homedir(), ask = null, packageFile 
 
   const allPaths = agents.map((a) => a.skillsPath);
   let failures = 0;
+  // What each target actually is on disk, so the summary cannot claim a link
+  // for a run that refreshed copies because that is what it found.
+  const shapesUsed = new Set();
   for (const index of chosen) {
     const agent = agents[index];
     for (const skill of skills) {
       const target = path.join(agent.skillsPath, skill.name);
       const result = installSkill({ sourceDir: skill.dir, targetPath: target, mode, update: options.update });
       const check = verifySkill(target);
+      // The shape on disk, not the mode that was asked for: --update refreshes a
+      // copy it finds without being told again, and the line should say so.
+      const shape = result.shape || mode;
+      shapesUsed.add(shape);
       const state = result.updated
-        ? `updated (${mode}${result.preserved ? ', lessons.local.md kept' : ''})`
-        : (result.installed ? `installed (${mode})` : result.reason);
+        ? `updated (${shape}${result.preserved ? ', lessons.local.md kept' : ''})`
+        : (result.installed ? `installed (${shape})` : result.reason);
       if (check.ok) {
         console.log(`ok    ${agent.name}: ${skill.name} -> ${target} [${state}]`);
         continue;
@@ -160,6 +168,6 @@ export async function main(argv, { home = os.homedir(), ask = null, packageFile 
       }
     }
   }
-  console.log(failures ? `${failures} target(s) did not verify` : `all targets verified (${mode})`);
+  console.log(failures ? `${failures} target(s) did not verify` : `all targets verified (${[...shapesUsed].join(', ') || mode})`);
   return failures ? 1 : 0;
 }
