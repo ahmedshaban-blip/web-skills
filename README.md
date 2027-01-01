@@ -40,7 +40,7 @@ With no argument it installs the repository it came from, and says which one bef
 
 `--update` is the command for when the skills are already installed and you want them current. It refreshes the cached clone from GitHub, installs a skill that is new in the repository, and refreshes the ones on your machine in the shape they already have: a copy is replaced in place, a link that points somewhere else is repointed, a link that already points at this repository is left alone. Your `lessons.local.md` comes through it.
 
-Two limits, so the update does not promise more than it does. A skill that was **removed** from the repository is not removed from your machine: `--update` adds and refreshes, it never deletes, so delete that skill's folder yourself. And the `lessons.md` that ships inside each skill folder is replaced with the repository's current copy on every update of a copy, so a line you append to it there is lost. Your own lessons belong in `lessons.local.md`, which is the file that is kept.
+Two limits, so the update does not promise more than it does. A skill that was **removed** from the repository is not removed from your machine: `--update` adds and refreshes, it never deletes. It names each one at the end of the run and says `--prune` removes it, and `--prune` does exactly that, in the shape the skill has on disk: a link is unlinked so the cached clone behind it is untouched, a copy is deleted from the skills folder. It never removes a skill that is still in the repository, and never anything outside the agent's skills folder. And the `lessons.md` that ships inside each skill folder is replaced with the repository's current copy on every update of a copy, so a line you append to it there is lost. Your own lessons belong in `lessons.local.md`, which is the file that is kept.
 
 **3. Our installer, from a checkout.** Every flag, from a copy you already have:
 
@@ -67,6 +67,9 @@ Every flag the installer has. The `npx` command runs the same tool, so they all 
 
 `npx github:ahmedshaban-blip/web-skills --update`
 Refreshes the cached clone, installs a skill that is new in the repository, and refreshes the ones already installed in the shape they have, keeping `lessons.local.md`. Use it when the skills are installed and you want them current.
+
+`npx github:ahmedshaban-blip/web-skills --prune`
+Removes the skills installed for that agent that the repository no longer has, and only those: never a skill that is still in the repository, and never anything outside the agent's skills folder. A linked skill is unlinked, so the cache behind it is untouched; a copy is deleted from the skills folder. Use it after the repository dropped a skill and you want it gone from your machine.
 
 `npx github:ahmedshaban-blip/web-skills --copy`
 Copies each skill folder instead of linking it. Use it when you want your own copy to edit, or when the file system does not support links.

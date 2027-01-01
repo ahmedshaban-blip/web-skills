@@ -14,7 +14,8 @@ flags
   --agents a,b       install for these agent ids, no prompt
   --all              install for every agent that is installed on this machine
   --copy             copy the skill instead of linking it
-  --update           refresh an existing copy, keeping its lessons.local.md
+  --update           refresh what is installed, keeping lessons.local.md
+  --prune            remove the skills that are no longer in the repository
   --yes              do not ask about the link or copy mode
   --force            install for an agent that is not installed on this machine
   -h, --help         print this and exit 0

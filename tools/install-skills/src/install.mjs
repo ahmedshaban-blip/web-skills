@@ -75,3 +75,45 @@ export function verifySkill(targetPath, { exists = fs.existsSync, read = fs.read
 export function findElsewhere(name, skillsPaths, { exists = fs.existsSync } = {}) {
   return skillsPaths.filter((dir) => exists(path.join(dir, name)));
 }
+
+// What is installed for an agent that the repository no longer has. Only
+// entries that look like a skill are considered: a directory holding a
+// SKILL.md, or a link (which may point at a cache that has since lost it).
+// Anything else in the folder is left out of the question entirely.
+export function findStale({ skillsPath, names, exists = fs.existsSync, lstat = fs.lstatSync, readdir = fs.readdirSync }) {
+  if (!exists(skillsPath)) return [];
+  const wanted = new Set(names);
+  const found = [];
+  for (const entry of readdir(skillsPath)) {
+    if (wanted.has(entry)) continue;
+    const target = path.join(skillsPath, entry);
+    let stat;
+    try {
+      stat = lstat(target);
+    } catch {
+      continue;
+    }
+    if (stat.isSymbolicLink()) found.push(target);
+    else if (stat.isDirectory() && exists(path.join(target, 'SKILL.md'))) found.push(target);
+  }
+  return found;
+}
+
+// Removes one stale skill. A link is unlinked, never followed: what it points
+// at is the cached clone, and deleting that would empty the cache for every
+// other skill too. A copy is deleted from the skills folder. Anything whose
+// parent is not the agent's own skills folder is refused rather than removed.
+export function removeStale({ skillsPath, targetPath, lstat = fs.lstatSync }) {
+  const folder = path.resolve(skillsPath);
+  const target = path.resolve(targetPath);
+  if (path.dirname(target) !== folder) {
+    throw new Error(`refusing to remove ${target}: it is not inside ${folder}`);
+  }
+  const stat = lstat(target);
+  if (stat.isSymbolicLink()) {
+    fs.unlinkSync(target);
+    return 'link';
+  }
+  fs.rmSync(target, { recursive: true, force: true });
+  return 'copy';
+}
