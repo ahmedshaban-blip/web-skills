@@ -55,3 +55,31 @@ test('skills are directories holding a SKILL.md, at the root or under skills/', 
   // Root skills first, then skills/, each sorted.
   assert.deepEqual(names, ['deploy', 'review', 'nested']);
 });
+
+test('an existing cache is refreshed to the remote head before it is read', () => {
+  const cache = fs.mkdtempSync(path.join(os.tmpdir(), 'is-cache-'));
+  const target = path.join(cache, 'acme__skills');
+  fs.mkdirSync(path.join(target, '.git'), { recursive: true });
+  const calls = [];
+  const run = (cmd, args) => {
+    calls.push([cmd, ...args]);
+    return { status: 0, stderr: '' };
+  };
+  const result = resolveRepo('acme/skills', { cache, run });
+  assert.equal(result.cloned, false);
+  assert.equal(result.refreshed, true);
+  assert.equal(result.warning, null);
+  assert.deepEqual(calls[0], ['git', '-C', target, 'fetch', '--depth', '1', 'origin', 'HEAD']);
+  assert.deepEqual(calls[1], ['git', '-C', target, 'reset', '--hard', 'FETCH_HEAD']);
+});
+
+test('a cache that cannot be refreshed is used anyway, and says why', () => {
+  const cache = fs.mkdtempSync(path.join(os.tmpdir(), 'is-cache-'));
+  const target = path.join(cache, 'acme__skills');
+  fs.mkdirSync(path.join(target, '.git'), { recursive: true });
+  const run = () => ({ status: 128, stderr: 'could not resolve host: github.com' });
+  const result = resolveRepo('acme/skills', { cache, run });
+  assert.equal(result.root, target);
+  assert.equal(result.refreshed, false);
+  assert.match(result.warning, /could not resolve host/);
+});
