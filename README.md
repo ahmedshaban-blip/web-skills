@@ -29,12 +29,18 @@ It reads the public repository, finds the folders holding a `SKILL.md`, installs
 **2. Our installer, from anywhere.** The same tool with its flags and its care: it finds the agents on this machine, shows the path it will write before writing anything, installs a link or a copy, verifies the result, and `--update` refreshes a copy while keeping its `lessons.local.md`.
 
 ```bash
+# install
 npx github:ahmedshaban-blip/web-skills
+
+# later, update what is already installed
+npx github:ahmedshaban-blip/web-skills --update
 ```
 
 With no argument it installs the repository it came from, and says which one before it starts. The first run downloads the repository into a cache of its own, a few seconds on a cold cache and an empty home directory; later runs refresh that cache from GitHub first, so a skill added to the repository since your last run is installed on the next one. No clone of your own. To install a different repository with the same tool, name it: `npx github:ahmedshaban-blip/web-skills other-owner/other-repo`.
 
-To update an install later, run the same command with `--update`: it refreshes the cache, installs skills that are new, and refreshes the ones already there while keeping their `lessons.local.md`.
+`--update` is the command for when the skills are already installed and you want them current. It refreshes the cached clone from GitHub, installs a skill that is new in the repository, and refreshes the ones on your machine in the shape they already have: a copy is replaced in place, a link that points somewhere else is repointed, a link that already points at this repository is left alone. Your `lessons.local.md` comes through it.
+
+Two limits, so the update does not promise more than it does. A skill that was **removed** from the repository is not removed from your machine: `--update` adds and refreshes, it never deletes, so delete that skill's folder yourself. And the `lessons.md` that ships inside each skill folder is replaced with the repository's current copy on every update of a copy, so a line you append to it there is lost. Your own lessons belong in `lessons.local.md`, which is the file that is kept.
 
 **3. Our installer, from a checkout.** Every flag, from a copy you already have:
 
@@ -54,6 +60,39 @@ node .\tools\install-skills\install-skills.mjs ahmedshaban-blip/web-skills
 The local command fails from another folder because the script path is relative to the working directory: Node looks for `tools/install-skills/install-skills.mjs` under wherever the terminal is standing, and the installer needs its own files on disk even though it clones the target repository into its cache. Routes 1 and 2 do not have that problem.
 
 Details, the agent table with the documentation each path comes from, and the flags: [`tools/install-skills/README.md`](tools/install-skills/README.md).
+
+## Flags
+
+Every flag the installer has. The `npx` command runs the same tool, so they all work there.
+
+| Flag | What it does | When to use it |
+| --- | --- | --- |
+| `--update` | Refreshes the cached clone, installs skills that are new, refreshes the ones already installed in the shape they have, keeps `lessons.local.md`. | The skills are installed and you want them current. |
+| `--copy` | Copies each skill folder instead of linking it. | You want your own copy to edit, or the file system does not support links. |
+| `--agents claude-code,codex` | Installs for these agents only, without asking. | A scripted install, or when only one agent should get the skills. |
+| `--all` | Installs for every agent found on this machine. | You use several agents and want all of them to read the skills. |
+| `--list` | Lists the skills in the repository, then stops without installing. | To see what is there first. |
+| `--yes`, `-y` | Takes the flags as given, without asking link or copy. | Any run that should not stop to ask. |
+| `--force` | Installs for an agent that is not installed on this machine. | Setting up a folder for an agent you will install later. |
+| `--help`, `-h` | Prints the flags, the agent ids and an example per mode. | You forgot a flag name. |
+
+One example each:
+
+```bash
+npx github:ahmedshaban-blip/web-skills --list
+npx github:ahmedshaban-blip/web-skills --agents claude-code,codex --yes
+npx github:ahmedshaban-blip/web-skills --all --copy --yes
+npx github:ahmedshaban-blip/web-skills --update
+```
+
+Without `--agents` or `--all` the tool asks which agents to install for: numbers from the table, `a` for all, empty for none. The first argument, when it is not a flag, is the repository to install, so `npx github:ahmedshaban-blip/web-skills other-owner/other-repo` installs that repository with the same tool.
+
+## The two lessons files
+
+Every skill folder carries two files with similar names and different owners.
+
+- `lessons.md` ships with the repository. It is the skill's own append-only log, and its format is in `LESSONS.md` at the repository root. An update of a copy replaces it with the repository's current version, so a line you append to it there is lost.
+- `lessons.local.md` is yours. `--update` reads it out before it replaces a copy and writes it back afterwards, so it survives, and a link is left alone, so it survives there too. In a link install the skill folder is the cached clone, which means this file lives inside the cache and clearing the cache clears it. Install with `--copy` if you want your lessons in a folder of your own.
 
 ## CI
 
