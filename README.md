@@ -65,25 +65,29 @@ Details, the agent table with the documentation each path comes from, and the fl
 
 Every flag the installer has. The `npx` command runs the same tool, so they all work there.
 
-| Flag | What it does | When to use it |
-| --- | --- | --- |
-| `--update` | Refreshes the cached clone, installs skills that are new, refreshes the ones already installed in the shape they have, keeps `lessons.local.md`. | The skills are installed and you want them current. |
-| `--copy` | Copies each skill folder instead of linking it. | You want your own copy to edit, or the file system does not support links. |
-| `--agents claude-code,codex` | Installs for these agents only, without asking. | A scripted install, or when only one agent should get the skills. |
-| `--all` | Installs for every agent found on this machine. | You use several agents and want all of them to read the skills. |
-| `--list` | Lists the skills in the repository, then stops without installing. | To see what is there first. |
-| `--yes`, `-y` | Takes the flags as given, without asking link or copy. | Any run that should not stop to ask. |
-| `--force` | Installs for an agent that is not installed on this machine. | Setting up a folder for an agent you will install later. |
-| `--help`, `-h` | Prints the flags, the agent ids and an example per mode. | You forgot a flag name. |
+`npx github:ahmedshaban-blip/web-skills --update`
+Refreshes the cached clone, installs a skill that is new in the repository, and refreshes the ones already installed in the shape they have, keeping `lessons.local.md`. Use it when the skills are installed and you want them current.
 
-One example each:
+`npx github:ahmedshaban-blip/web-skills --copy`
+Copies each skill folder instead of linking it. Use it when you want your own copy to edit, or when the file system does not support links.
 
-```bash
-npx github:ahmedshaban-blip/web-skills --list
-npx github:ahmedshaban-blip/web-skills --agents claude-code,codex --yes
-npx github:ahmedshaban-blip/web-skills --all --copy --yes
-npx github:ahmedshaban-blip/web-skills --update
-```
+`npx github:ahmedshaban-blip/web-skills --agents claude-code,codex`
+Installs for these agents only, without asking. Use it for a scripted install, or when only one agent should get the skills.
+
+`npx github:ahmedshaban-blip/web-skills --all`
+Installs for every agent found on this machine. Use it when you use several agents and want all of them to read the skills.
+
+`npx github:ahmedshaban-blip/web-skills --list`
+Lists the skills in the repository, then stops without installing. Use it to see what is there first.
+
+`npx github:ahmedshaban-blip/web-skills --yes` or `-y`
+Takes the flags as given, without asking link or copy. Use it for any run that should not stop to ask.
+
+`npx github:ahmedshaban-blip/web-skills --force`
+Installs for an agent that is not installed on this machine. Use it when you are setting up a folder for an agent you will install later.
+
+`npx github:ahmedshaban-blip/web-skills --help` or `-h`
+Prints the flags, the agent ids and an example per mode. Use it when you forgot a flag name.
 
 Without `--agents` or `--all` the tool asks which agents to install for: numbers from the table, `a` for all, empty for none. The first argument, when it is not a flag, is the repository to install, so `npx github:ahmedshaban-blip/web-skills other-owner/other-repo` installs that repository with the same tool.
 
