@@ -6,10 +6,10 @@ import { detectAgents } from './agents.mjs';
 import { helpText } from './help.mjs';
 import { listSkills } from './skills.mjs';
 import { resolveRepo } from './repo.mjs';
-import { installSkill, verifySkill, findElsewhere } from './install.mjs';
+import { installSkill, verifySkill, findElsewhere, findStale, removeStale } from './install.mjs';
 
 export function parseArgs(argv) {
-  const options = { target: null, agents: null, all: false, copy: false, update: false, list: false, yes: false, force: false, help: false };
+  const options = { target: null, agents: null, all: false, copy: false, update: false, prune: false, list: false, yes: false, force: false, help: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const value = () => {
@@ -23,6 +23,7 @@ export function parseArgs(argv) {
     else if (arg === '--all') options.all = true;
     else if (arg === '--copy') options.copy = true;
     else if (arg === '--update') options.update = true;
+    else if (arg === '--prune') options.prune = true;
     else if (arg === '--list') options.list = true;
     else if (arg === '--yes' || arg === '-y') options.yes = true;
     else if (arg === '--agents') options.agents = value().split(',').map((s) => s.trim()).filter(Boolean);
@@ -168,6 +169,23 @@ export async function main(argv, { home = os.homedir(), ask = null, packageFile 
       }
     }
   }
+  // Skills installed here that the repository no longer has. Named either way,
+  // removed only when --prune says so, and a link is unlinked rather than
+  // followed so the cached clone behind it is never touched.
+  const repoSkills = skills.map((skill) => skill.name);
+  for (const index of chosen) {
+    const agent = agents[index];
+    for (const target of findStale({ skillsPath: agent.skillsPath, names: repoSkills })) {
+      const name = path.basename(target);
+      if (!options.prune) {
+        console.log(`stale ${agent.name}: ${name} -> ${target} [not in the repository any more, left alone; --prune removes it]`);
+        continue;
+      }
+      const shape = removeStale({ skillsPath: agent.skillsPath, targetPath: target });
+      console.log(`pruned ${agent.name}: ${name} -> ${target} [removed (${shape})]`);
+    }
+  }
+
   console.log(failures ? `${failures} target(s) did not verify` : `all targets verified (${[...shapesUsed].join(', ') || mode})`);
   return failures ? 1 : 0;
 }

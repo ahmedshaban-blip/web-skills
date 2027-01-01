@@ -40,7 +40,7 @@ With no argument it installs the repository it came from, and says which one bef
 
 `--update` is the command for when the skills are already installed and you want them current. It refreshes the cached clone from GitHub, installs a skill that is new in the repository, and refreshes the ones on your machine in the shape they already have: a copy is replaced in place, a link that points somewhere else is repointed, a link that already points at this repository is left alone. Your `lessons.local.md` comes through it.
 
-Two limits, so the update does not promise more than it does. A skill that was **removed** from the repository is not removed from your machine: `--update` adds and refreshes, it never deletes, so delete that skill's folder yourself. And the `lessons.md` that ships inside each skill folder is replaced with the repository's current copy on every update of a copy, so a line you append to it there is lost. Your own lessons belong in `lessons.local.md`, which is the file that is kept.
+Two limits, so the update does not promise more than it does. A skill that was **removed** from the repository is not removed from your machine: `--update` adds and refreshes, it never deletes. It names each one at the end of the run and says `--prune` removes it, and `--prune` does exactly that, in the shape the skill has on disk: a link is unlinked so the cached clone behind it is untouched, a copy is deleted from the skills folder. It never removes a skill that is still in the repository, and never anything outside the agent's skills folder. And the `lessons.md` that ships inside each skill folder is replaced with the repository's current copy on every update of a copy, so a line you append to it there is lost. Your own lessons belong in `lessons.local.md`, which is the file that is kept.
 
 **3. Our installer, from a checkout.** Every flag, from a copy you already have:
 
@@ -65,25 +65,32 @@ Details, the agent table with the documentation each path comes from, and the fl
 
 Every flag the installer has. The `npx` command runs the same tool, so they all work there.
 
-| Flag | What it does | When to use it |
-| --- | --- | --- |
-| `--update` | Refreshes the cached clone, installs skills that are new, refreshes the ones already installed in the shape they have, keeps `lessons.local.md`. | The skills are installed and you want them current. |
-| `--copy` | Copies each skill folder instead of linking it. | You want your own copy to edit, or the file system does not support links. |
-| `--agents claude-code,codex` | Installs for these agents only, without asking. | A scripted install, or when only one agent should get the skills. |
-| `--all` | Installs for every agent found on this machine. | You use several agents and want all of them to read the skills. |
-| `--list` | Lists the skills in the repository, then stops without installing. | To see what is there first. |
-| `--yes`, `-y` | Takes the flags as given, without asking link or copy. | Any run that should not stop to ask. |
-| `--force` | Installs for an agent that is not installed on this machine. | Setting up a folder for an agent you will install later. |
-| `--help`, `-h` | Prints the flags, the agent ids and an example per mode. | You forgot a flag name. |
+`npx github:ahmedshaban-blip/web-skills --update`
+Refreshes the cached clone, installs a skill that is new in the repository, and refreshes the ones already installed in the shape they have, keeping `lessons.local.md`. Use it when the skills are installed and you want them current.
 
-One example each:
+`npx github:ahmedshaban-blip/web-skills --prune`
+Removes the skills installed for that agent that the repository no longer has, and only those: never a skill that is still in the repository, and never anything outside the agent's skills folder. A linked skill is unlinked, so the cache behind it is untouched; a copy is deleted from the skills folder. Use it after the repository dropped a skill and you want it gone from your machine.
 
-```bash
-npx github:ahmedshaban-blip/web-skills --list
-npx github:ahmedshaban-blip/web-skills --agents claude-code,codex --yes
-npx github:ahmedshaban-blip/web-skills --all --copy --yes
-npx github:ahmedshaban-blip/web-skills --update
-```
+`npx github:ahmedshaban-blip/web-skills --copy`
+Copies each skill folder instead of linking it. Use it when you want your own copy to edit, or when the file system does not support links.
+
+`npx github:ahmedshaban-blip/web-skills --agents claude-code,codex`
+Installs for these agents only, without asking. Use it for a scripted install, or when only one agent should get the skills.
+
+`npx github:ahmedshaban-blip/web-skills --all`
+Installs for every agent found on this machine. Use it when you use several agents and want all of them to read the skills.
+
+`npx github:ahmedshaban-blip/web-skills --list`
+Lists the skills in the repository, then stops without installing. Use it to see what is there first.
+
+`npx github:ahmedshaban-blip/web-skills --yes` or `-y`
+Takes the flags as given, without asking link or copy. Use it for any run that should not stop to ask.
+
+`npx github:ahmedshaban-blip/web-skills --force`
+Installs for an agent that is not installed on this machine. Use it when you are setting up a folder for an agent you will install later.
+
+`npx github:ahmedshaban-blip/web-skills --help` or `-h`
+Prints the flags, the agent ids and an example per mode. Use it when you forgot a flag name.
 
 Without `--agents` or `--all` the tool asks which agents to install for: numbers from the table, `a` for all, empty for none. The first argument, when it is not a flag, is the repository to install, so `npx github:ahmedshaban-blip/web-skills other-owner/other-repo` installs that repository with the same tool.
 

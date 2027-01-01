@@ -73,6 +73,7 @@ there and not at the agent's path, the output says so.
 | `--agents a,b` | install for these agent ids, no prompt |
 | `--all` | install for every agent that is installed |
 | `--copy` | copy instead of linking |
+| `--prune` | remove the skills installed for that agent that the repository no longer has: a link is unlinked and the cache behind it is left alone, a copy is deleted. Never a skill still in the repository, never anything outside the agent's skills folder |
 | `--update` | refresh the skills that are already installed: a copy is replaced in place and keeps its `lessons.local.md`, a link that aims somewhere else is repointed, and a skill that is missing is installed |
 | `--yes` | do not ask about the mode; take the flags as given |
 | `--force` | install for an agent that is not installed on this machine |
@@ -100,8 +101,8 @@ points at the source is left as it is. `--copy` does not have to be repeated:
 `--update` reads what is on disk instead of asking.
 
 Two things it does not do, so nobody expects them. It never deletes: a skill
-removed from the repository stays installed until its folder is deleted by
-hand. And the `lessons.md` that ships inside a skill folder is the repository's
+removed from the repository stays installed, and the run names it and points at
+`--prune`, which removes exactly those and nothing else. And the `lessons.md` that ships inside a skill folder is the repository's
 file, replaced on every update of a copy; `lessons.local.md` is the one that is
 kept.
 

@@ -69,3 +69,55 @@ test('an installed agent is not refused', async () => {
   assert.equal(value, 0);
   assert.equal(fs.existsSync(path.join(home, '.claude', 'skills', 'deploy', 'SKILL.md')), true);
 });
+
+function homeWithSkills(entries) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'is-cli-home-'));
+  fs.mkdirSync(path.join(home, '.claude'));
+  const skillsPath = path.join(home, '.claude', 'skills');
+  fs.mkdirSync(skillsPath, { recursive: true });
+  for (const [name, body] of Object.entries(entries)) {
+    const dir = path.join(skillsPath, name);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), body);
+  }
+  return { home, skillsPath };
+}
+
+test('a skill the repository no longer has is named, and left alone', async () => {
+  const { home, skillsPath } = homeWithSkills({ gone: 'x' });
+  const { value, lines } = await quiet(() => main([fakeRepo(), '--agents', 'claude-code', '--yes', '--update'], { home }));
+  assert.equal(value, 0);
+  assert.match(lines.join('\n'), /stale Claude Code: gone -> .*not in the repository any more, left alone; --prune removes it/);
+  assert.equal(fs.existsSync(path.join(skillsPath, 'gone', 'SKILL.md')), true);
+});
+
+test('--prune removes the stale skill and leaves the one still in the repository', async () => {
+  const { home, skillsPath } = homeWithSkills({ gone: 'x', deploy: 'x' });
+  const { value, lines } = await quiet(() => main([fakeRepo(), '--agents', 'claude-code', '--yes', '--prune'], { home }));
+  assert.equal(value, 0);
+  assert.match(lines.join('\n'), /pruned Claude Code: gone -> .*\[removed \(copy\)\]/);
+  assert.equal(fs.existsSync(path.join(skillsPath, 'gone')), false);
+  assert.equal(fs.existsSync(path.join(skillsPath, 'deploy', 'SKILL.md')), true);
+});
+
+test('--prune unlinks a stale link and leaves what it pointed at', async () => {
+  const { home, skillsPath } = homeWithSkills({});
+  const source = fs.mkdtempSync(path.join(os.tmpdir(), 'is-cli-source-'));
+  fs.writeFileSync(path.join(source, 'SKILL.md'), 'x');
+  fs.symlinkSync(source, path.join(skillsPath, 'gone'), 'dir');
+  const { value, lines } = await quiet(() => main([fakeRepo(), '--agents', 'claude-code', '--yes', '--prune'], { home }));
+  assert.equal(value, 0);
+  assert.match(lines.join('\n'), /\[removed \(link\)\]/);
+  assert.equal(fs.existsSync(path.join(skillsPath, 'gone')), false);
+  assert.equal(fs.existsSync(path.join(source, 'SKILL.md')), true, 'the clone behind the link was deleted');
+});
+
+test('--prune does nothing when nothing is stale', async () => {
+  const { home, skillsPath } = homeWithSkills({ deploy: 'x' });
+  const { value, lines } = await quiet(() => main([fakeRepo(), '--agents', 'claude-code', '--yes', '--prune'], { home }));
+  assert.equal(value, 0);
+  const out = lines.join('\n');
+  assert.ok(!out.includes('pruned'), out);
+  assert.ok(!out.includes('stale'), out);
+  assert.equal(fs.existsSync(path.join(skillsPath, 'deploy', 'SKILL.md')), true);
+});
